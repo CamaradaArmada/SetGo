@@ -11,6 +11,8 @@ local DEFAULTS = {
 	numButtons = 12,
 	orientation = "HORIZONTAL",
 	flyDir = "UP",
+	-- "LINE" or "WHEEL" (round, around the button); stored in profiles
+	flyStyle = "LINE",
 	spacing = 2,
 	scale = 100,
 	rows = 1,
@@ -203,6 +205,22 @@ local function BuildSettings()
 			end,
 			set = function(layoutName, value)
 				ns.GetLayout(layoutName).flyDir = value
+				Changed(layoutName)
+			end,
+		},
+		{
+			kind = LEM.SettingType.Dropdown,
+			name = L.FLY_STYLE,
+			default = DEFAULTS.flyStyle,
+			values = {
+				{ text = L.STYLE_LINE, value = "LINE" },
+				{ text = L.STYLE_WHEEL, value = "WHEEL" },
+			},
+			get = function(layoutName)
+				return ns.GetLayout(layoutName).flyStyle
+			end,
+			set = function(layoutName, value)
+				ns.GetLayout(layoutName).flyStyle = value
 				Changed(layoutName)
 			end,
 		},

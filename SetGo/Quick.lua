@@ -380,6 +380,8 @@ local CW = FRAME_W - 2 * PAD - 10
 local TOP = 30
 
 local frame
+-- the options, under the shortcuts and the minimap buttons (Build)
+local body
 local refreshers, fullRefreshers = {}, {}
 
 local function Sound(kit, fallback)
@@ -421,13 +423,13 @@ local function Refresh(full)
 end
 
 local function Checkbox(y, label, tip, get, set)
-	local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+	local cb = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
 	cb:SetSize(26, 26)
-	cb:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -y)
+	cb:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -y)
 	if cb.text then
 		cb.text:SetText("")
 	end
-	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	local fs = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	fs:SetPoint("LEFT", cb, "RIGHT", 2, 1)
 	fs:SetWidth(CW - 28)
 	fs:SetJustifyH("LEFT")
@@ -445,8 +447,8 @@ local function Checkbox(y, label, tip, get, set)
 end
 
 local function Label(y, text)
-	local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	fs:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 4, -y)
+	local fs = body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	fs:SetPoint("TOPLEFT", body, "TOPLEFT", PAD + 4, -y)
 	fs:SetWidth(CW)
 	fs:SetJustifyH("LEFT")
 	fs:SetText(text)
@@ -455,8 +457,8 @@ end
 
 local function Dropdown(y, label, tip, options, get, set)
 	y = Label(y, label)
-	local dd = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-	dd:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 4, -y)
+	local dd = CreateFrame("DropdownButton", nil, body, "WowStyle1DropdownTemplate")
+	dd:SetPoint("TOPLEFT", body, "TOPLEFT", PAD + 4, -y)
 	dd:SetWidth(CW - 4)
 	TipScripts(dd, label, tip, true)
 	refreshers[#refreshers + 1] = function()
@@ -487,8 +489,8 @@ end
 
 local function Slider(y, label, var, fallback)
 	y = Label(y, label)
-	local slider = CreateFrame("Frame", nil, frame, "MinimalSliderWithSteppersTemplate")
-	slider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 4, -y)
+	local slider = CreateFrame("Frame", nil, body, "MinimalSliderWithSteppersTemplate")
+	slider:SetPoint("TOPLEFT", body, "TOPLEFT", PAD + 4, -y)
 	slider:SetSize(CW - 50, 20)
 	local formatters
 	if MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
@@ -522,40 +524,57 @@ local function QuietRow(y)
 	end)
 end
 
--- the way to SetGo! itself, on top
-local function SetGoRow(y)
-	local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	b:SetSize(CW, 22)
-	b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2, -y)
-	b:SetText(L.OPEN_SETGO)
-	b:SetScript("OnClick", function()
-		frame:Hide()
-		if SetGo.Open then
-			SetGo.Open()
-		end
-	end)
-	return y + 22 + 8
-end
+--------------------------------------------------------------------------------
+-- Shortcuts: a row of icons at the top, no names (the tooltips have them):
+-- SetGo!, then Blizzard's windows: Cooldown Manager, Quick Keybind Mode,
+-- Click Casting. Each is an atlas of the game's (checked first), else an
+-- icon. Blizzard's windows are only loaded when clicked: whether the game
+-- has them is asked without loading them.
+--------------------------------------------------------------------------------
 
--- Blizzard's Cooldown Manager settings (the skills it shows): loaded the
--- first time if the game keeps it apart
-local function CooldownSettings()
-	if not CooldownViewerSettings and C_AddOns and C_AddOns.LoadAddOn then
-		pcall(C_AddOns.LoadAddOn, "Blizzard_CooldownViewer")
+local TAB = 30 -- an icon's size
+local TAB_GAP = 6
+
+local SHORTCUTS = {
+	setgo = { atlas = "gamepad-radial-icon-gamemenu2", icon = "Interface\\Icons\\inv_misc_gear_01" },
+	cooldowns = { atlas = "gamepad-radial-icon-clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+	quickbind = { atlas = "gamepad-radial-icon-macros-up", icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
+	click = { atlas = "housing-hotkey-icon-leftclick", icon = "Interface\\Icons\\INV_Gauntlets_04" },
+}
+
+local tabCount = 0
+
+local function Shortcut(art, label, desc, onClick)
+	tabCount = tabCount + 1
+	local b = CreateFrame("Button", nil, frame)
+	b:SetSize(TAB, TAB)
+	b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2 + (tabCount - 1) * (TAB + TAB_GAP), -TOP)
+	local tex = b:CreateTexture(nil, "ARTWORK")
+	tex:SetAllPoints()
+	local atlas = SetGo.Art and SetGo.Art.AtlasExists and SetGo.Art.AtlasExists(art.atlas)
+	if atlas then
+		tex:SetAtlas(art.atlas)
+	else
+		tex:SetTexture(art.icon)
+		tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	end
-	return CooldownViewerSettings
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	TipScripts(b, label, desc)
+	b:SetScript("OnClick", onClick)
+	b:SetScript("OnMouseDown", function()
+		tex:SetPoint("TOPLEFT", 1, -1)
+		tex:SetPoint("BOTTOMRIGHT", 1, -1)
+	end)
+	b:SetScript("OnMouseUp", function()
+		tex:SetAllPoints()
+	end)
+	return b
 end
 
--- a button that opens one of Blizzard's windows (frame: returns it,
--- loading it first if needed; toggle: Blizzard's own way to open it, if any)
-local function WindowRow(y, label, desc, frameOf, toggle)
-	y = y + 4
-	local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	b:SetSize(CW, 22)
-	b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2, -y)
-	b:SetText(label)
-	TipScripts(b, label, desc)
-	b:SetScript("OnClick", function()
+-- opens one of Blizzard's windows (frameOf: returns it, loading it first if
+-- needed; toggle: Blizzard's own way to open it, if any)
+local function OpenWindow(frameOf, toggle)
+	return function()
 		if InCombatLockdown() then
 			return
 		end
@@ -572,46 +591,67 @@ local function WindowRow(y, label, desc, frameOf, toggle)
 		else
 			ShowUIPanel(f)
 		end
-	end)
-	return y + 22
-end
-
-local function CooldownsRow(y)
-	if not (CooldownSettings() or (C_CVar.GetCVar("cooldownViewerEnabled") ~= nil)) then
-		return y
 	end
-	return WindowRow(y, SetGo.G("COOLDOWN_VIEWER_LABEL", L.COOLDOWNS), L.COOLDOWNS_DESC, CooldownSettings)
 end
 
--- Click Casting (loaded the first time)
+-- one of Blizzard's addons is there (not loaded by asking)
+local function HasAddOn(name)
+	if C_AddOns and C_AddOns.DoesAddOnExist then
+		local ok, has = pcall(C_AddOns.DoesAddOnExist, name)
+		return ok and has and true or false
+	end
+	return false
+end
+
+-- loaded on the click, if the game keeps it apart
+local function Load(name)
+	if C_AddOns and C_AddOns.LoadAddOn and not (C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name)) then
+		pcall(C_AddOns.LoadAddOn, name)
+	end
+end
+
+-- Blizzard's Cooldown Manager settings (the skills it shows)
+local function CooldownSettings()
+	if not CooldownViewerSettings then
+		Load("Blizzard_CooldownViewer")
+	end
+	return CooldownViewerSettings
+end
+
+-- Click Casting
 local function ClickFrame()
-	if not ClickBindingFrame and C_AddOns and C_AddOns.LoadAddOn then
-		pcall(C_AddOns.LoadAddOn, "Blizzard_ClickBindingUI")
+	if not ClickBindingFrame then
+		Load("Blizzard_ClickBindingUI")
 	end
 	return ClickBindingFrame
 end
 
-local function ClickRow(y)
-	if not (ClickFrame() or ToggleClickBindingFrame) then
-		return y
-	end
-	return WindowRow(y, SetGo.G("CLICK_CAST_BINDINGS", L.CLICK), L.CLICK_DESC, ClickFrame, function()
-		if type(ToggleClickBindingFrame) == "function" then
-			ToggleClickBindingFrame()
-			return true
+-- the ones this client has, in a row
+local function Shortcuts()
+	Shortcut(SHORTCUTS.setgo, L.OPEN_SETGO, nil, function()
+		frame:Hide()
+		if SetGo.Open then
+			SetGo.Open()
 		end
 	end)
-end
-
-local function QuickBindRow(y)
-	if not QuickKeybindFrame then
-		return y
+	if CooldownViewerSettings or HasAddOn("Blizzard_CooldownViewer") or C_CVar.GetCVar("cooldownViewerEnabled") ~= nil then
+		Shortcut(SHORTCUTS.cooldowns, SetGo.G("COOLDOWN_VIEWER_LABEL", L.COOLDOWNS), L.COOLDOWNS_DESC, OpenWindow(CooldownSettings))
 	end
-	return WindowRow(y, SetGo.G("QUICK_KEYBIND_MODE", L.QUICKBIND), L.QUICKBIND_DESC, function()
-		return QuickKeybindFrame
-	end)
+	if QuickKeybindFrame then
+		Shortcut(SHORTCUTS.quickbind, SetGo.G("QUICK_KEYBIND_MODE", L.QUICKBIND), L.QUICKBIND_DESC, OpenWindow(function()
+			return QuickKeybindFrame
+		end))
+	end
+	if ClickBindingFrame or ToggleClickBindingFrame or HasAddOn("Blizzard_ClickBindingUI") then
+		Shortcut(SHORTCUTS.click, SetGo.G("CLICK_CAST_BINDINGS", L.CLICK), L.CLICK_DESC, OpenWindow(ClickFrame, function()
+			if type(ToggleClickBindingFrame) == "function" then
+				ToggleClickBindingFrame()
+				return true
+			end
+		end))
+	end
+	return TOP + TAB
 end
-
 -- By the minimap, on the side with room (Edit Mode can move it): open to
 -- its right when it sits in the left half of the screen, and level with its
 -- top or bottom edge, whichever is nearer the screen edge.
@@ -661,8 +701,26 @@ local function Build()
 		frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 4)
 	end
 
-	local y = TOP
-	y = SetGoRow(y)
+	-- on top: the shortcuts in a row, then the minimap buttons (when any,
+	-- MinimapButtons.lua), a thin line, and the options (body)
+	frame.sectionTop = Shortcuts() + 6
+	body = CreateFrame("Frame", nil, frame)
+	body:SetWidth(FRAME_W)
+	frame.line = frame:CreateTexture(nil, "ARTWORK")
+	frame.line:SetHeight(1)
+	frame.line:SetColorTexture(1, 0.82, 0, 0.3)
+	-- h: the minimap buttons' height (0: none). The line and the options
+	-- go under them, and the window is that much taller.
+	function frame.SetSection(h)
+		local lineY = frame.sectionTop + (h or 0) + 2
+		frame.line:ClearAllPoints()
+		frame.line:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -lineY)
+		frame.line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 2, -lineY)
+		body:ClearAllPoints()
+		body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(lineY + 1))
+		frame:SetSize(FRAME_W, lineY + 1 + (frame.bodyHeight or 0) + 16)
+	end
+	local y = 6
 	y = Checkbox(y, L.ENEMY, L.ENEMY_DESC, function()
 		return GetBool(ENEMY_CVAR)
 	end, function(on)
@@ -701,11 +759,11 @@ local function Build()
 	y = Slider(y, SetGo.G("MASTER_VOLUME", L.MASTER), "Sound_MasterVolume", 1)
 	y = Slider(y, SetGo.G("MUSIC_VOLUME", L.MUSIC), "Sound_MusicVolume", 0.4)
 	y = QuietRow(y)
-	y = CooldownsRow(y)
-	y = ClickRow(y)
-	y = QuickBindRow(y)
 	y = y + 4
-	frame:SetSize(FRAME_W, y + 16)
+	body:SetHeight(y)
+	frame.bodyHeight = y
+	-- with no minimap buttons; MinimapButtons.lua gives the room it needs
+	frame.SetSection(0)
 
 	-- Esc, the X, the key and the menu close it
 	if UISpecialFrames then

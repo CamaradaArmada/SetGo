@@ -122,6 +122,9 @@ function ns.UpdateAll()
 				for f = 1, ns.MAX_FLY do
 					ns.UpdateButton(main.fpFlyout.buttons[f])
 				end
+				if main.fpFlyout.wheel then
+					ns.UpdateButton(main.fpFlyout.center)
+				end
 			end
 		end
 		ns.UpdateStrip(main)
@@ -171,11 +174,25 @@ function ns.SetSlot(btn, action)
 	ns.ApplyAttributes(btn)
 	ns.UpdateButton(btn)
 	local main = mains[btn.fpIndex]
+	-- the main button and the wheel's middle hold the same action
+	if not btn.fpFly then
+		for _, b in ipairs({ main, main.fpFlyout.center }) do
+			if b ~= btn then
+				b.fpAction = action
+				ns.ApplyAttributes(b)
+				ns.UpdateButton(b)
+			end
+		end
+	end
 	if main.fpFlyout:IsShown() then
 		ns.LayoutFlyout(main)
 	end
 	ns.UpdateStrip(main)
 	ns.UpdateArrow(main)
+	-- SetGo! keeps the contents with the profile in use (its bar slots)
+	if SetGo and SetGo.ModuleContentsChanged then
+		SetGo.ModuleContentsChanged()
+	end
 end
 
 -- Dropping on a filled slot swaps: the old action goes to the cursor.
@@ -205,6 +222,7 @@ function ns.DragFrom(btn)
 		return
 	end
 	local old = btn.fpAction
+	btn.fpDeferred = nil
 	ns.SetSlot(btn, nil)
 	ns.Pickup(old)
 end
@@ -222,6 +240,148 @@ function ns.CreateFlyoutArt(fly)
 	return ns.FlyoutFrameArt(fly)
 end
 
+--------------------------------------------------------------------------------
+-- Wheel (Edit Mode: Flyout style): opens around the mouse. In the middle, a
+-- big slot with the main button's action (fly.center). The filled slots go
+-- above, in a half moon around the middle, opening downward: one sits
+-- straight on top, two side by side, and so on up to six from left to
+-- right. Kept on the screen near an edge.
+--------------------------------------------------------------------------------
+
+local CENTER_SCALE = 1.4 -- the middle slot, against the others
+
+-- The half moon from ns.wheelArt (Art.lua; tunable by hand): "inner", the
+-- space between the middle slot and the others, and "gap", the space
+-- between each two of the others, both in slot sizes. Gives the radius
+-- (middle to each slot's centre) and the angle between slots.
+local function WheelArc(size)
+	local w = ns.wheelArt or {}
+	local inner = math.max(0, tonumber(w.inner) or 0.2)
+	local gap = math.max(0, tonumber(w.gap) or 0.4)
+	local r = size * (CENTER_SCALE / 2 + inner + 0.5)
+	-- the straight line between two neighbours' centres: a slot and a gap
+	local half = math.min(1, size * (1 + gap) / (2 * r))
+	return r, 2 * math.deg(math.asin(half))
+end
+
+-- how far below the middle's centre the wheel reaches
+local function WheelBelow(size)
+	return size * CENTER_SCALE / 2
+end
+
+local function LayoutWheel(main, fly, size)
+	local grid = ns.CursorAction() ~= nil or ns.inEditMode or not HasFlyContent(main.fpIndex)
+	-- the slots shown, in order; then each one's place on the half moon
+	fly.visible = {}
+	for f = 1, ns.MAX_FLY do
+		local fb = fly.buttons[f]
+		if grid or fb.fpAction then
+			fly.visible[#fly.visible + 1] = fb
+			fb:Show()
+		else
+			fb:Hide()
+		end
+	end
+	local n = #fly.visible
+	local r, step = WheelArc(size)
+	local below = WheelBelow(size)
+	fly.wheel, fly.step = true, step
+	for k, fb in ipairs(fly.visible) do
+		-- centred on straight up, left to right
+		local angle = 90 + ((n - 1) / 2 - (k - 1)) * step
+		fb.fpAngle = angle % 360
+		local rad = math.rad(angle)
+		fb:ClearAllPoints()
+		fb:SetPoint("CENTER", fly, "BOTTOM", r * math.cos(rad), below + r * math.sin(rad))
+	end
+	local center = fly.center
+	center:SetScale(CENTER_SCALE)
+	center:ClearAllPoints()
+	-- a scaled frame's offsets are in its own scale
+	center:SetPoint("CENTER", fly, "BOTTOM", 0, below / CENTER_SCALE)
+	center:Show()
+	-- wide enough for the half moon's ends, tall from Cancel to its top
+	local top = n > 0 and (r + size / 2) or (size * CENTER_SCALE / 2)
+	fly:SetSize(2 * (r + size / 2), below + top)
+	fly:ClearAllPoints()
+	-- the middle where the mouse was when it opened (OpenFlyout)
+	local at = fly.at
+	if at then
+		local s = fly:GetEffectiveScale()
+		fly:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", at[1] / s, at[2] / s - below)
+	else
+		fly:SetPoint("BOTTOM", main, "CENTER", 0, -below)
+	end
+	fly:SetClampedToScreen(true)
+	-- clicks go through the gaps between the slots
+	fly:EnableMouse(false)
+	ns.ApplyFlyoutArt(fly, ns.FlyDir(ns.Layout()))
+end
+
+-- Wheel opened with a held key: the mouse picks. Moving it toward a slot
+-- lights that slot, and letting go of the key uses it. In the middle: the
+-- main action ("center"); toward no slot (down, for one) ("none"): nothing.
+local function WheelChoice(main)
+	local fly = main.fpFlyout
+	-- from the middle slot, in its own units
+	local center = fly.center
+	local x, y = center:GetCenter()
+	if not x then
+		return "center"
+	end
+	local s = center:GetEffectiveScale()
+	local cx, cy = GetCursorPosition()
+	local dx, dy = cx / s - x, cy / s - y
+	local dead = center:GetWidth() * 0.6
+	if dx * dx + dy * dy <= dead * dead then
+		return "center"
+	end
+	local angle = math.deg(math.atan2(dy, dx)) % 360
+	local best, bestDiff
+	for _, fb in ipairs(fly.visible or {}) do
+		if fb.fpAction then
+			local diff = math.abs((angle - fb.fpAngle + 180) % 360 - 180)
+			if not bestDiff or diff < bestDiff then
+				best, bestDiff = fb, diff
+			end
+		end
+	end
+	if best and bestDiff <= (fly.step or 60) * 0.75 then
+		return best
+	end
+	return "none"
+end
+
+local function Lit(fly, choice, on)
+	local b = type(choice) == "table" and choice or (choice == "center" and fly.center)
+	if b then
+		if on then
+			b:LockHighlight()
+		else
+			b:UnlockHighlight()
+		end
+		ns.SetRing(b, on and "selected" or "default")
+	end
+end
+
+local function TrackWheel(main, on)
+	local fly = main.fpFlyout
+	Lit(fly, fly.choice, false)
+	fly.choice = nil
+	if not on then
+		fly:SetScript("OnUpdate", nil)
+		return
+	end
+	fly:SetScript("OnUpdate", function()
+		local c = WheelChoice(main)
+		if c ~= fly.choice then
+			Lit(fly, fly.choice, false)
+			Lit(fly, c, true)
+			fly.choice = c
+		end
+	end)
+end
+
 function ns.LayoutFlyout(main)
 	if InCombatLockdown() then
 		return
@@ -230,6 +390,15 @@ function ns.LayoutFlyout(main)
 	local d = DIRS[ns.FlyDir(layout)]
 	local size, spacing = ns.SIZE, 2
 	local fly = main.fpFlyout
+	-- chosen when it opened (OpenFlyout)
+	if fly.useWheel then
+		LayoutWheel(main, fly, size)
+		return
+	end
+	fly.wheel, fly.at = false, nil
+	fly:SetClampedToScreen(false)
+	fly:EnableMouse(true)
+	fly.center:Hide()
 
 	-- Filled slots only, packed together. All six while an action is on the
 	-- cursor, while in Edit Mode, or when the flyout is still empty.
@@ -274,6 +443,7 @@ function ns.CloseFlyout(main)
 	if fly.how ~= "hover" then
 		ns.PlayFlyoutSound(false)
 	end
+	TrackWheel(main, false)
 	fly:Hide()
 	fly.how = nil
 	ns.UpdateStrip(main)
@@ -339,12 +509,28 @@ function ns.OpenFlyout(main, how)
 		end
 	end
 	local fly = main.fpFlyout
+	-- the wheel opens around the mouse, where it is now; a right click, or an
+	-- action being dragged onto the button, opens the line instead (to see
+	-- and fill the slots)
+	fly.at = nil
+	fly.useWheel = ns.Layout().flyStyle == "WHEEL" and how ~= "click" and ns.CursorAction() == nil
+	if fly.useWheel then
+		local x, y = GetCursorPosition()
+		fly.at = { x, y }
+	end
 	ns.LayoutFlyout(main)
 	for f = 1, ns.MAX_FLY do
 		ns.UpdateButton(fly.buttons[f])
 	end
+	if fly.wheel then
+		ns.UpdateButton(fly.center)
+	end
 	fly.how = how
 	fly:Show()
+	-- a wheel opened by a held key: the mouse picks too
+	if fly.wheel and how == "key" then
+		TrackWheel(main, true)
+	end
 	-- opened on purpose (click or key): a bag sound, so you know without
 	-- looking; mouseover opens stay silent
 	if how ~= "hover" then
@@ -701,9 +887,10 @@ function ns.BindChoiceKeys(main)
 	for n = 1, math.min(6, #list) do
 		local fb = list[n]
 		if fb.fpAction then
-			SetOverrideBindingClick(keyOwner, true, tostring(n), fb:GetName(), "LeftButton")
+			local key = tostring(n)
+			SetOverrideBindingClick(keyOwner, true, key, fb:GetName(), "LeftButton")
 			if fb.fpHotKey then
-				fb.fpHotKey:SetText(tostring(n))
+				fb.fpHotKey:SetText(key)
 				fb.fpHotKey:Show()
 			end
 		end
@@ -752,6 +939,7 @@ local function HandleHold(main, down)
 		main.fpHoldGen = (main.fpHoldGen or 0) + 1
 		local gen = main.fpHoldGen
 		main.fpKeyDown = true
+		main.fpUsedSlot = nil
 		C_Timer.After((ns.Behavior().holdDelay or 250) / 1000, function()
 			if gen == main.fpHoldGen and main.fpKeyDown and not InCombatLockdown() then
 				main.fpHeld = true
@@ -771,6 +959,46 @@ local function HandleHold(main, down)
 	end
 	if main.fpHeld then
 		main.fpHeld = nil
+		-- a slot was used with keys 1 to 6 while held: the release is only
+		-- the end of the hold, never the main action
+		local usedSlot = main.fpUsedSlot
+		main.fpUsedSlot = nil
+		local fly = main.fpFlyout
+		if fly.wheel and fly:IsShown() then
+			local choice = fly.choice
+			TrackWheel(main, false)
+			if type(choice) == "table" then
+				-- this very click uses the chosen slot instead of the button
+				-- (put back in PostClick)
+				main.fpRedirect = choice.fpAction
+				ns.ApplyAttributes(main)
+				ns.CloseFlyout(main)
+				-- safety net, as in Suppress
+				C_Timer.After(1, function()
+					if main.fpRedirect and not InCombatLockdown() then
+						main.fpRedirect = nil
+						ns.ApplyAttributes(main)
+					end
+				end)
+				return false
+			elseif choice == "center" or choice == nil then
+				-- the middle: the main action; "Stays open" keeps the wheel
+				-- for a click instead. Not after a slot used with a key.
+				if usedSlot then
+					if mode == "HOLD" then
+						ns.CloseFlyout(main)
+					end
+					return true
+				end
+				if mode == "HOLD" then
+					ns.CloseFlyout(main)
+					return false
+				end
+				return true
+			end
+			ns.CloseFlyout(main)
+			return true
+		end
 		if mode == "HOLD" then
 			ns.CloseFlyout(main)
 		end
@@ -791,6 +1019,19 @@ local function Suppress(self)
 	end)
 end
 
+-- this click acts on the button's release, not its press; back to normal in
+-- PostClick, when a drag starts (SetSlot), or after a while
+local function Defer(self)
+	self.fpDeferred = true
+	self:SetAttribute("useOnKeyDown", false)
+	C_Timer.After(5, function()
+		if self.fpDeferred and not InCombatLockdown() then
+			self.fpDeferred = nil
+			ns.ApplyAttributes(self)
+		end
+	end)
+end
+
 --------------------------------------------------------------------------------
 -- Button scripts
 --------------------------------------------------------------------------------
@@ -804,6 +1045,10 @@ local function OnEnter(self)
 	ns.ShowTooltip(self)
 	KeepOpen(main)
 	ns.TouchSticky(main)
+	-- a wheel slot under the mouse: its ring lights up
+	if self ~= main and main.fpFlyout.wheel and main.fpFlyout.choice ~= self then
+		ns.SetRing(self, "focus")
+	end
 	if self == main then
 		MaybeHoverOpen(main)
 	end
@@ -816,6 +1061,10 @@ local function OnLeave(self)
 	GameTooltip:Hide()
 	ScheduleClose(mains[self.fpIndex])
 	ns.TouchSticky(mains[self.fpIndex])
+	local fly = mains[self.fpIndex].fpFlyout
+	if not self.fpIsMain and fly.wheel and fly.choice ~= self then
+		ns.SetRing(self, "default")
+	end
 end
 
 local function PreClick(self, button, down)
@@ -840,6 +1089,14 @@ local function PreClick(self, button, down)
 		ns.DropOn(self)
 		return
 	end
+	-- A mouse press that may become a drag (bars unlocked, or the pick up
+	-- key held): with "cast on key down" it would use the action at once,
+	-- a potion drunk while picking it up. This one click acts on release.
+	if down and self.fpMouseClick and self.fpAction
+		and (not GetCVarBool("lockActionBars") or IsModifiedClick("PICKUPACTION")) then
+		Defer(self)
+		return
+	end
 	if self.fpIsMain and HandleHold(self, down) then
 		Suppress(self)
 	end
@@ -852,6 +1109,12 @@ local function PostClick(self, button, down)
 	end
 	if down then
 		return
+	end
+	-- a wheel slot chosen with the mouse was used through this button, or
+	-- this click waited for the release
+	if self.fpRedirect or self.fpDeferred then
+		self.fpRedirect, self.fpDeferred = nil, nil
+		ns.ApplyAttributes(self)
 	end
 	if self.fpSuppress then
 		self.fpSuppress = nil
@@ -876,11 +1139,21 @@ local function PostClick(self, button, down)
 		else
 			-- a slot chosen with a key counts as activity
 			ns.TouchSticky(main)
+			-- and, while the button's key is held, letting go of it no
+			-- longer uses the main action (HandleHold)
+			if main.fpHeld then
+				main.fpUsedSlot = true
+			end
 		end
 	end
 end
 
+-- A drag let go here: the button's up click comes right after, and would
+-- fire what was just dropped (a potion drunk), so it is held off as in PreClick.
 local function OnReceiveDrag(self)
+	if not InCombatLockdown() and ns.CursorAction() and not self.fpSuppress then
+		Suppress(self)
+	end
 	ns.DropOn(self)
 end
 
@@ -950,6 +1223,14 @@ function ns.BuildBar()
 			Hook(fb)
 			fly.buttons[f] = fb
 		end
+		-- the wheel's middle: the main button's action, as a slot of its own
+		-- (a drop on it changes the main button)
+		local center = ns.CreateActionButton("SetGoFetchFlyout" .. i .. "Center", fly, false)
+		center.fpIndex = i
+		center.fpCenter = true
+		Hook(center)
+		center:Hide()
+		fly.center = center
 
 		main.fpFlyout = fly
 		main.fpStrip = {}
@@ -996,6 +1277,8 @@ function ns.LoadActions()
 			fb.fpAction = entry.fly[f]
 			ns.ApplyAttributes(fb)
 		end
+		main.fpFlyout.center.fpAction = entry.action
+		ns.ApplyAttributes(main.fpFlyout.center)
 	end
 	ns.UpdateHotkeys()
 	ns.UpdateArrows()
@@ -1038,6 +1321,7 @@ function handlers.PLAYER_REGEN_ENABLED()
 			for f = 1, ns.MAX_FLY do
 				ns.ApplyAttributes(mains[i].fpFlyout.buttons[f])
 			end
+			ns.ApplyAttributes(mains[i].fpFlyout.center)
 		end
 	end
 	ns.RequestUpdate()

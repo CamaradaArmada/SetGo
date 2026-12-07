@@ -83,6 +83,15 @@ function ns.CursorAction()
 		if type(name) == "string" and name ~= "" then
 			return { type = "macro", name = name }
 		end
+	elseif kind == "mount" then
+		-- Forever: "mount", mount ID, place in the journal. Kept as the
+		-- spell that summons it, so it works like any other spell.
+		if type(a) == "number" and C_MountJournal and C_MountJournal.GetMountInfoByID then
+			local _, spellID = Try(C_MountJournal.GetMountInfoByID, a)
+			if type(spellID) == "number" then
+				return { type = "spell", id = spellID }
+			end
+		end
 	end
 	return nil
 end

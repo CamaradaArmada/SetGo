@@ -8,6 +8,27 @@ local _, ns = ...
 
 ns.CHANGELOG = {
 	{
+		version = "1.5.0",
+		title = "SetGo! 1.5.0",
+		text = [[
+|cffffd100New features|r
+• Minimap buttons: a new Interface Tweak. It gathers the other addons' minimap buttons in the Quick Menu: all of them, or only the ones you pick. Buttons from addons you add later are gathered too.
+• Fetch! Wheel: a new Flyout style in Edit Mode. The flyout opens as a wheel around the mouse, with the button's own action in the middle. Hold the button's key, point at a slot with the mouse and let go to use it.
+• Fetch! with your profiles: what's on the Fetch! buttons and flyouts is kept with each profile's action bars and put back when you switch profile or talents.
+• Speak! Chat text size: one size for the messages in every chat window.
+• Quest filter: a new Both choice shows completed and unfinished quests and keeps the zone.
+
+|cffffd100Improvements|r
+• Interface Tweaks are the same for every profile and character on the account, on a wrench button next to the gear. The bars' art and the XP bar's width follow the Edit Mode layout in use. Your current profile's tweaks carry over.
+• Profile window: modules and other addons have separate tabs, Modules and Addons.
+• Quick Menu: SetGo! and Blizzard's windows are a row of icons at the top.
+• Explanations show as an "i" at the end of their row, read with the mouse over it.
+• BlessYou! macro: it picks the buff when you press it, the player under the mouse first, and casts every buff of yours whatever the button's reminders say.
+
+|cffffd100Fixes|r
+• Fetch!: mounts work on the buttons, and picking up or dropping a potion no longer drinks it.]],
+	},
+	{
 		version = "1.4.0",
 		title = "SetGo! 1.4.0",
 		text = [[
@@ -113,15 +134,12 @@ ns.CHANGELOG = {
 -- next one.
 --------------------------------------------------------------------------------
 
--- key = where its mark is: "tweaks" (a dot on the Interface Tweaks tab, and
--- "New" on the tab), "gear" ("New" beside the gear until the settings page
+-- key = where its mark is: "tweaks" ("New" beside the Interface Tweaks
+-- button, the wrench, until its page opens), "gear" ("New" beside the gear until the settings page
 -- opens), "hide" ("New" beside the condition in Hide!'s menu until it is
 -- pointed at), "module" (a dot on a module's option, its newKey, and on the
 -- module's icon on the Addons tab, until its options are opened)
 ns.NEW_FEATURES = {
-	qshare = "tweaks", -- Interface Tweaks: quest filter, with Share tracked quests (1.3.0; was qfilter in 1.2.0)
-	qshared = "tweaks", -- Interface Tweaks: shared quests in blue
-	board = "module", -- Speak!: the Chat Board (a dot on its option and on Speak!'s icon, Addons tab)
 	dmreset = "tweaks", -- Interface Tweaks: the damage meter's Reset Button (1.4.0)
 }
 

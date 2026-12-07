@@ -10,6 +10,9 @@ local Try = ns.Try
 -- applies the profile again or switches talent group. Only out of combat.
 -- An entry: "spell:<id>", "item:<id>", "macro:<name>", "mount:<spell id>",
 -- "set:<name>"; "x:..." is something SetGo! can't place (left alone).
+-- Modules with slots of their own (the Fetch! buttons and flyouts) go in the
+-- same record, under mods[module key]: flat { [key] = string }, from the
+-- module's GetContents and put back with its SetContents.
 --------------------------------------------------------------------------------
 
 local MAX_SLOT = 180 -- bars 1 to 8 (bars 6 to 8 use pages 13 to 15)
@@ -72,6 +75,64 @@ local function Pickup(entry)
 	return GetCursorInfo() ~= nil
 end
 
+-- the modules that keep slots of their own
+local function SlotModules()
+	local list = {}
+	for _, def in ipairs(ns.modules or {}) do
+		if def.key and def.GetContents and def.SetContents then
+			list[#list + 1] = def
+		end
+	end
+	return list
+end
+
+-- { [module key] = contents } as they are now, or nil
+local function ModuleSnapshot()
+	local mods
+	for _, def in ipairs(SlotModules()) do
+		local data = Try(def.GetContents)
+		if type(data) == "table" then
+			mods = mods or {}
+			mods[def.key] = data
+		end
+	end
+	return mods
+end
+
+-- how many module slots differ from stored (a module not kept yet: none)
+local function ModulesDiff(stored)
+	local n = 0
+	local now = ModuleSnapshot() or {}
+	for key, want in pairs(stored.mods or {}) do
+		local have = now[key]
+		if have then
+			for k, v in pairs(want) do
+				if have[k] ~= v then
+					n = n + 1
+				end
+			end
+			for k in pairs(have) do
+				if want[k] == nil then
+					n = n + 1
+				end
+			end
+		end
+	end
+	return n
+end
+
+-- puts back what stored keeps for each module; how many slots changed
+local function PutModules(stored)
+	local changed = 0
+	for _, def in ipairs(SlotModules()) do
+		local data = stored.mods and stored.mods[def.key]
+		if type(data) == "table" then
+			changed = changed + (tonumber(Try(def.SetContents, data)) or 0)
+		end
+	end
+	return changed
+end
+
 local function Snapshot()
 	local bars, any = {}, false
 	for slot = 1, MAX_SLOT do
@@ -81,6 +142,7 @@ local function Snapshot()
 			any = true
 		end
 	end
+	bars.mods = ModuleSnapshot()
 	return bars, any
 end
 
@@ -131,7 +193,18 @@ function ns.SaveSkills()
 		-- still loading: empty bars would replace the real ones
 		return
 	end
-	StoreOf(p, true)[Group()] = bars
+	local byProfile = StoreOf(p, true)
+	local old = byProfile[Group()]
+	-- a module not loaded now keeps what it had
+	if old and old.mods then
+		for key, data in pairs(old.mods) do
+			bars.mods = bars.mods or {}
+			if bars.mods[key] == nil then
+				bars.mods[key] = data
+			end
+		end
+	end
+	byProfile[Group()] = bars
 end
 
 -- how many slots differ from what a profile keeps here (0: nothing kept)
@@ -148,7 +221,7 @@ function ns.SkillsDiff(p)
 			n = n + 1
 		end
 	end
-	return n
+	return n + ModulesDiff(stored)
 end
 
 -- Makes the bars as given (slot = entry; a slot missing is emptied).
@@ -178,6 +251,7 @@ local function PutBars(stored)
 			end
 		end
 	end
+	changed = changed + PutModules(stored)
 	ns.restoringSkills = nil
 	if changed > 0 then
 		-- recorded again once the server has confirmed them
@@ -262,6 +336,13 @@ local function SaveSoon()
 			ns.SaveSkills()
 		end
 	end)
+end
+
+-- a module's own slots changed (Fetch!: something dragged on or off)
+function ns.ModuleContentsChanged()
+	if ready and not paused and not ns.restoringSkills then
+		SaveSoon()
+	end
 end
 
 -- a new talent group: its own bars back (or the ones it has now, kept)

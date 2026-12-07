@@ -649,9 +649,17 @@ function ns.ApplyProfile(name, force)
 			modules = modules + 1
 		end
 		ns.moduleDraft = nil
+		-- a module option marked .reload (Speak!'s chat text size) only goes
+		-- on with a reload: it counts as a change, and the module doesn't ask
+		-- for one itself (ns.applyingModules)
+		ns.applyingModules = true
 		for _, d in ipairs(ModuleSettingsDiff(p.moduleSettings)) do
 			Try(d.setting.SetValue, d.setting, d.value)
+			if d.setting.reload then
+				modules = modules + 1
+			end
 		end
+		ns.applyingModules = nil
 	end
 	-- other addons, on or off (they follow on the reload), and their
 	-- profiles (Ace3): at once, and again after the reload for the ones

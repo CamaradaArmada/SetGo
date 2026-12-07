@@ -14,7 +14,7 @@ local L = {
 	SEC_BUFFS = "Reminders",
 	REMIND_DESC = "Reminded when less than this is left.",
 	MINUTES = "%d min",
-	BUFF_DESC = "When it's reminded: never, only while you're in a group, or always.",
+	BUFF_DESC = "When the button reminds you of it: never, only while you're in a group, or always. The macro casts it either way.",
 	MODE_NEVER = "Never",
 	MODE_GROUP = "In a group",
 	MODE_ALWAYS = "Always",
@@ -32,11 +32,11 @@ local L = {
 	HYBRID = "Hybrids",
 	MENU_TITLE = "This party only",
 	MENU_BUTTON = "BlessYou! Menu",
-	MACRO_DRAG = "Drag to an action bar: a macro that casts the next buff (not stones or flasks). With the mouse over a player, it casts the buff that player is missing.",
+	MACRO_DRAG = "Drag to an action bar: a macro that casts the next buff you're missing, even one the button isn't reminding you of (not stones or flasks). It picks when you press it. With the mouse over a player, it casts the buff that player is missing.",
 	MACRO_FULL = "No free slot for an account macro. Delete one in /macro and try again.",
 	VIEW_DEFAULTS = "Defaults",
 	SCOPE = "Show reminders for",
-	SCOPE_DESC = "Whose missing buffs the button and the macro offer you.",
+	SCOPE_DESC = "Whose missing buffs the button offers you. The macro buffs anyone.",
 	SCOPE_SELF = "Just me",
 	SCOPE_GROUP = "Me and my group",
 	SCOPE_ALL = "Everyone I can buff",
@@ -87,7 +87,7 @@ if GetLocale() == "ptBR" then
 	L.RETURN_DESC = "Quem estiver fora do teu grupo e te der um buff de 5 minutos ou mais recebe a oferta de um dos teus durante os 10 minutos seguintes."
 	L.SEC_BUFFS = "Lembretes"
 	L.REMIND_DESC = "Lembrado quando falta menos do que isto."
-	L.BUFF_DESC = "Quando é lembrado: nunca, só quando estás num grupo, ou sempre."
+	L.BUFF_DESC = "Quando o botão o lembra: nunca, só quando estás num grupo, ou sempre. A macro lança-o na mesma."
 	L.MODE_NEVER = "Nunca"
 	L.MODE_GROUP = "Em grupo"
 	L.MODE_ALWAYS = "Sempre"
@@ -105,11 +105,11 @@ if GetLocale() == "ptBR" then
 	L.HYBRID = "Híbridos"
 	L.MENU_TITLE = "Só nesta party"
 	L.MENU_BUTTON = "BlessYou! Menu"
-	L.MACRO_DRAG = "Arrasta para uma barra: uma macro que lança o próximo buff (sem pedras nem flasks). Com o rato em cima de um jogador, lança o buff que falta a esse jogador."
+	L.MACRO_DRAG = "Arrasta para uma barra: uma macro que lança o próximo buff em falta, mesmo um que o botão não esteja a lembrar (sem pedras nem flasks). Escolhe quando a carregas. Com o rato em cima de um jogador, lança o buff que falta a esse jogador."
 	L.MACRO_FULL = "Não há espaço para mais macros de conta. Apaga uma em /macro e tenta outra vez."
 	L.VIEW_DEFAULTS = "Por defeito"
 	L.SCOPE = "Mostrar lembretes para"
-	L.SCOPE_DESC = "De quem são os buffs em falta que o botão e a macro te oferecem."
+	L.SCOPE_DESC = "De quem são os buffs em falta que o botão te oferece. A macro dá buffs a qualquer um."
 	L.SCOPE_SELF = "Só para mim"
 	L.SCOPE_GROUP = "Para mim e o meu grupo"
 	L.SCOPE_ALL = "Todos os que posso buffar"
@@ -249,6 +249,23 @@ local function SpellIcon(id)
 		return C_Spell.GetSpellTexture(id)
 	end
 	return 134400
+end
+
+-- "Blessing of Kings" as "BoK": each word's first letter, small words
+-- (of, the; de, da, dos...) in lower case. UTF-8 safe.
+local SMALL_WORDS = { of = true, the = true, de = true, da = true, ["do"] = true, das = true, dos = true, e = true }
+local function Short(name)
+	if type(name) ~= "string" then
+		return name
+	end
+	local out = {}
+	for word in name:gmatch("%S+") do
+		local first = word:match("^[\1-\127\192-\255][\128-\191]*")
+		if first then
+			out[#out + 1] = SMALL_WORDS[word:lower()] and first:lower() or first:upper()
+		end
+	end
+	return #out > 0 and table.concat(out) or name
 end
 
 -- "Name(Rank 3)", for macros
@@ -483,6 +500,18 @@ local function BuffOn(buff)
 	return m == "ALWAYS" or (m == "GROUP" and IsInGroup())
 end
 
+-- The macro's own pass (Candidates(true)): every buff of yours, whatever
+-- its reminder mode (that only says when the button shows it), and nothing
+-- dismissed (dismissing is done on the button, for the button). The time
+-- left and "Show reminders for" still count.
+local macroPass = false
+local function On(buff)
+	return macroPass or BuffOn(buff)
+end
+local function Dismissed(k)
+	return not macroPass and dismissed[k]
+end
+
 local overrides = {} -- [guid] = blessing key or "SKIP", for this party only
 
 -- the kind of class's three choices, "NONE" for an empty one
@@ -547,7 +576,7 @@ local function BlessingFor(auras, class, level, guid)
 			local note
 			if i > 1 then
 				local first = D.BLESSINGS[order[1]]
-				local name = SpellName(first.ranks[1][1]) or order[1]
+				local name = Short(SpellName(first.ranks[1][1])) or order[1]
 				if auras and Has(auras, D.AllIds(first)) then
 					note = L.NOTE_ACTIVE:format(name)
 				elseif not BestRank(first.ranks, level) then
@@ -560,7 +589,8 @@ local function BlessingFor(auras, class, level, guid)
 end
 
 local function Allowed(m)
-	if not m.isPlayer and db.scope == "SELF" then
+	-- "Show reminders for" is the button's: the macro buffs anyone
+	if not m.isPlayer and db.scope == "SELF" and not macroPass then
 		return false
 	end
 	if overrides[m.guid] == "SKIP" or (m.class and db.classSkip and db.classSkip[m.class]) then
@@ -615,7 +645,7 @@ local function GroupBuff(out, roster, buff)
 			k = nil
 		elseif not Needs(m.auras, ids, buff.key) then
 			dismissed[k] = nil
-		elseif not dismissed[k] and Allowed(m) and not (buff.skip and m.class and buff.skip[m.class]) then
+		elseif not Dismissed(k) and Allowed(m) and not (buff.skip and m.class and buff.skip[m.class]) then
 			need[m.sub] = need[m.sub] or {}
 			table.insert(need[m.sub], m)
 		end
@@ -634,7 +664,7 @@ local function Blessings(out, roster)
 			local key, note = BlessingFor(m.auras, m.class, m.level, m.guid)
 			if not key then
 				dismissed[k] = nil
-			elseif not dismissed[k] then
+			elseif not Dismissed(k) then
 				local id = m.class .. ":" .. key
 				byClass[id] = byClass[id] or { key = key, list = {}, note = note }
 				table.insert(byClass[id].list, m)
@@ -653,8 +683,9 @@ end
 -- (anyone: group members too, for the mouseover)
 local function TargetBuff(buffs, u, anyone)
 	u = u or "target"
-	-- "Just me": nobody else; "Me and my group": only group members
-	local scope = db.scope or "ALL"
+	-- "Just me": nobody else; "Me and my group": only group members. The
+	-- button's only: the macro isn't a reminder
+	local scope = macroPass and "ALL" or db.scope or "ALL"
 	if scope == "SELF" or (scope == "GROUP" and not (UnitInParty(u) or UnitInRaid(u))) then
 		return nil
 	end
@@ -671,11 +702,11 @@ local function TargetBuff(buffs, u, anyone)
 	local level = tonumber(Clean(UnitLevel(u)))
 	local auras = Auras(u)
 	for _, buff in ipairs(buffs) do
-		if BuffOn(buff) and not buff.self and not buff.stance then
+		if On(buff) and not buff.self and not buff.stance then
 			local key = buff.blessing and "BLESSING" or buff.key
 			local k = DKey(guid, key)
 			local spell, note
-			if dismissed[k] then
+			if Dismissed(k) then
 				spell = nil
 			elseif buff.blessing then
 				local bkey
@@ -819,7 +850,7 @@ local function Flask(out, me, buff)
 	end
 end
 
-local function Candidates()
+local function Collect()
 	local out = {}
 	wake = GetTime() + 60
 	local buffs = MyBuffs()
@@ -834,13 +865,13 @@ local function Candidates()
 		return out
 	end
 	for _, buff in ipairs(buffs) do
-		if BuffOn(buff) then
+		if On(buff) then
 			if buff.stance then
 				local k = DKey(me.guid, buff.key)
 				local form = tonumber(Clean(GetShapeshiftForm())) or -1
 				if form > 0 then
 					dismissed[k] = nil
-				elseif form == 0 and db.self ~= false and not dismissed[k] then
+				elseif form == 0 and db.self ~= false and not Dismissed(k) then
 					local r = AuraRank()
 					if r then
 						Push(out, 1, { unit = "player", name = me.name, spell = r[1], keys = { k }, isPlayer = true })
@@ -854,7 +885,7 @@ local function Candidates()
 					k = nil
 				elseif not Needs(me.auras, D.AllIds(buff), buff.key) then
 					dismissed[k] = nil
-				elseif db.self ~= false and not dismissed[k] then
+				elseif db.self ~= false and not Dismissed(k) then
 					local r = BestRank(buff.ranks)
 					if r then
 						Push(out, 1, { unit = "player", name = me.name, spell = r[1], keys = { k }, isPlayer = true })
@@ -865,8 +896,8 @@ local function Candidates()
 			end
 		end
 	end
-	-- stones and flasks: on you, out of combat
-	if db.self ~= false then
+	-- stones and flasks: on you, out of combat; never in the macro
+	if db.self ~= false and not macroPass then
 		for _, buff in ipairs(D.CONSUMABLES) do
 			if BuffOn(buff) then
 				if buff.stone then
@@ -890,6 +921,49 @@ local function Candidates()
 	return out
 end
 
+-- the button's list, or (forMacro) the macro's: see macroPass
+local function Candidates(forMacro)
+	if not forMacro then
+		return Collect()
+	end
+	local keep = wake
+	macroPass = true
+	local ok, out = pcall(Collect)
+	macroPass = false
+	-- the button's wake-up times stay
+	wake = math.min(keep, wake)
+	if not ok then
+		-- shown (BugSack), not swallowed: the macro would just do nothing
+		geterrorhandler()(out)
+		return {}
+	end
+	return out
+end
+
+-- the macro's pick: the first buff (no stones or flasks)
+local function MacroPick(list)
+	for _, c in ipairs(list) do
+		if not c.item then
+			return c
+		end
+	end
+end
+
+-- the player under the mouse, for the macro: the buff they miss, or nil
+local function MouseCand()
+	if not UnitExists("mouseover") then
+		return nil
+	end
+	macroPass = true
+	local ok, c = pcall(TargetBuff, MyBuffs(), "mouseover", true)
+	macroPass = false
+	if not ok then
+		geterrorhandler()(c)
+		return nil
+	end
+	return c
+end
+
 --------------------------------------------------------------------------------
 -- The button
 --------------------------------------------------------------------------------
@@ -907,26 +981,55 @@ local function KeyDown()
 	return C_CVar and C_CVar.GetCVarBool and C_CVar.GetCVarBool("ActionButtonUseKeyDown") or false
 end
 
--- the "BlessYou!" macro: clicks the button, so it can live on any bar and
--- use the bar's key; its icon follows what the button shows
+-- What a button casts: the spell on its unit, or a macro (strangers,
+-- stones, flasks). nil clears it.
+local function SetCast(b, c)
+	if not c then
+		b:SetAttribute("type1", nil)
+		b:SetAttribute("spell1", nil)
+		b:SetAttribute("unit1", nil)
+		b:SetAttribute("macrotext1", nil)
+	elseif c.macro then
+		b:SetAttribute("type1", "macro")
+		b:SetAttribute("macrotext1", c.macro)
+		b:SetAttribute("spell1", nil)
+		b:SetAttribute("unit1", nil)
+	else
+		b:SetAttribute("type1", "spell")
+		b:SetAttribute("spell1", c.spell)
+		b:SetAttribute("unit1", c.unit)
+		b:SetAttribute("macrotext1", nil)
+	end
+end
+
+-- The "BlessYou!" macro clicks a hidden button of its own (SetGoBlessMacro),
+-- so it can live on any bar and use the bar's key. That button picks the
+-- buff right at the click, out of combat: the auras of that moment, the
+-- player under the mouse first. In combat nothing can change, so it casts
+-- what was picked last. The macro's text only changes for its icon
+-- (#showtooltip), which follows the pick.
 local MACRO = "BlessYou!"
 local MACRO_ICON = "INV_MISC_QUESTIONMARK"
+local MACRO_BUTTON = "SetGoBlessMacro"
+local mbtn -- the macro's button
 
--- what the macro does: the same cast as the button, written out
-local function MacroCast(c)
-	if not c then
-		return ""
-	end
-	if c.macro then
-		return c.macro
-	end
-	-- the plain name (best rank): "Name(Rank n)" isn't sure to work on
-	-- Forever's macros
-	return "/cast [@" .. (c.unit or "player") .. "] " .. (SpellName(c.spell) or "")
+local function MacroBody(c)
+	local name = c and c.spell and SpellName(c.spell)
+	return "#showtooltip" .. (name and (" " .. name) or "") .. "\n/click " .. MACRO_BUTTON
 end
 
 local lastBody, macroCand, macroError, mouseCand
+
+-- the macro button's cast, out of combat
+local function SetMacroButton(c)
+	if mbtn and not InCombatLockdown() then
+		mbtn.cand = c
+		SetCast(mbtn, c)
+	end
+end
+
 local function SetMacro(c)
+	SetMacroButton(c)
 	if InCombatLockdown() or not GetMacroIndexByName then
 		return
 	end
@@ -934,7 +1037,7 @@ local function SetMacro(c)
 	if idx == 0 then
 		return
 	end
-	local body = "#showtooltip\n" .. MacroCast(c)
+	local body = MacroBody(c)
 	if body ~= lastBody then
 		-- name and icon left as they are; remembered only once it worked
 		local _, icon = GetMacroInfo(idx)
@@ -956,7 +1059,7 @@ local function MacroReport()
 	end
 	local body = GetMacroBody and GetMacroBody(idx) or "?"
 	SetGo.Print(("BlessYou! macro #%d holds: %s"):format(idx, (body or ""):gsub("\n", " | ")))
-	SetGo.Print("Should hold: " .. ("#showtooltip\n" .. MacroCast(macroCand)):gsub("\n", " | "))
+	SetGo.Print("Should hold: " .. MacroBody(mouseCand or macroCand):gsub("\n", " | "))
 	SetGo.Print("Last error: " .. (macroError or "none"))
 	local shown = "nothing (button hidden)"
 	if current then
@@ -972,7 +1075,7 @@ local function EnsureMacro()
 	end
 	local idx = GetMacroIndexByName(MACRO) or 0
 	if idx == 0 then
-		local ok, r = pcall(CreateMacro, MACRO, MACRO_ICON, "#showtooltip\n" .. MacroCast(macroCand), false)
+		local ok, r = pcall(CreateMacro, MACRO, MACRO_ICON, MacroBody(macroCand), false)
 		idx = ok and tonumber(r) or 0
 		if idx == 0 then
 			SetGo.Print(L.MACRO_FULL)
@@ -1017,17 +1120,7 @@ local function Show(c, total)
 		SetMacro(nil)
 		return
 	end
-	if c.macro then
-		btn:SetAttribute("type1", "macro")
-		btn:SetAttribute("macrotext1", c.macro)
-		btn:SetAttribute("spell1", nil)
-		btn:SetAttribute("unit1", nil)
-	else
-		btn:SetAttribute("type1", "spell")
-		btn:SetAttribute("spell1", c.spell)
-		btn:SetAttribute("unit1", c.unit)
-		btn:SetAttribute("macrotext1", nil)
-	end
+	SetCast(btn, c)
 	if c.item then
 		icon:SetTexture(ItemIcon(c.item))
 		title:SetText(ItemName(c.item))
@@ -1082,14 +1175,8 @@ local function Update()
 		Hidden("nothing left")
 	end
 	Show(list[1], #list)
-	-- the macro: buffs only, no stones or flasks
-	macroCand = nil
-	for _, c in ipairs(list) do
-		if not c.item then
-			macroCand = c
-			break
-		end
-	end
+	-- the macro: its own list (every buff, whatever the reminders say)
+	macroCand = MacroPick(Candidates(true))
 	SetMacro(mouseCand or macroCand)
 	RefreshGrid()
 end
@@ -1761,6 +1848,34 @@ local function Build()
 			lastClick = { keys = current.keys, t = GetTime(), spell = current.spell, stranger = current.stranger }
 		end
 	end)
+	-- the macro's button: hidden, clicked by the macro (/click). Acts on the
+	-- release only (what /click sends), so the game's "cast on key down"
+	-- setting can't make it fire twice or not at all.
+	mbtn = CreateFrame("Button", MACRO_BUTTON, UIParent, "SecureActionButtonTemplate")
+	mbtn:RegisterForClicks("AnyUp", "AnyDown")
+	mbtn:SetAttribute("useOnKeyDown", false)
+	mbtn:Hide()
+	mbtn:SetScript("PreClick", function(self, button, down)
+		if down or InCombatLockdown() or not ON then
+			return
+		end
+		-- picked now, from the auras of this moment
+		if UnitIsDeadOrGhost("player") or UnitOnTaxi("player") then
+			SetCast(self, nil)
+			self.cand = nil
+			return
+		end
+		local c = MouseCand() or MacroPick(Candidates(true))
+		self.cand = c
+		SetCast(self, c)
+	end)
+	mbtn:SetScript("PostClick", function(self, button, down)
+		local c = self.cand
+		if not down and c then
+			lastClick = { keys = c.keys, t = GetTime(), spell = c.spell, stranger = c.stranger }
+		end
+	end)
+
 	btn:SetScript("OnEnter", function(self)
 		if not current then
 			return
@@ -2155,7 +2270,7 @@ local function MouseoverMacro()
 	if InCombatLockdown() or not ON then
 		return
 	end
-	local c = UnitExists("mouseover") and TargetBuff(MyBuffs(), "mouseover", true) or nil
+	local c = MouseCand()
 	mouseCand = c
 	SetMacro(mouseCand or macroCand)
 	mouseWatch:SetShown(c ~= nil)

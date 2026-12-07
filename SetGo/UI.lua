@@ -7,8 +7,9 @@ local Try = ns.Try
 -- narrow column: the player's profiles as cards, + New (a menu: Blizzard's
 -- layouts, SetGo!'s presets, a copy, an import, an empty one), and the
 -- backup at the bottom. On the right, what is chosen: a profile (its form is
--- in ProfileForm.lua: Layout, Addons, Interface Tweaks), or a page the gear
--- opens (SetGo!'s, a module's, the backups).
+-- in ProfileForm.lua: Layout, Modules, Addons), or a page the gear opens
+-- (SetGo!'s, a module's, the backups) or the wrench next to it (Interface
+-- Tweaks, the account's).
 --------------------------------------------------------------------------------
 
 local COL_W = 200 -- the profiles' column
@@ -224,6 +225,34 @@ local function CreateBook()
 		book.gear.newLabel = label
 	end
 
+	-- Interface Tweaks (Tweaks.lua), left of the gear: the account's, for
+	-- every profile, so out of the profiles' form
+	book.tweaks = CreateFrame("Button", nil, book)
+	book.tweaks:SetSize(26, 26)
+	book.tweaks:SetPoint("RIGHT", book.gear, "LEFT", -8, 0)
+	book.tweaks.icon = book.tweaks:CreateTexture(nil, "ARTWORK")
+	book.tweaks.icon:SetAllPoints()
+	book.tweaks.icon:SetTexture(ns.TWEAKS_ICON)
+	book.tweaks.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	book.tweaks:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	book.tweaks:SetScript("OnClick", function()
+		ns.TweaksPage()
+	end)
+	W.TipScripts(book.tweaks, L.TWEAKS_TITLE, L.TWEAKS_BUTTON_DESC)
+	-- Blizzard's "New" beside it while a new tweak is unseen; then the
+	-- gear's "New" goes left of it
+	if ns.TweaksNew and ns.TweaksNew() and C_XMLUtil and C_XMLUtil.GetTemplateInfo
+		and C_XMLUtil.GetTemplateInfo("NewFeatureLabelNoAnimateTemplate") then
+		local label = CreateFrame("Frame", nil, book.tweaks, "NewFeatureLabelNoAnimateTemplate")
+		label:SetPoint("RIGHT", book.tweaks, "LEFT", -4, 0)
+		label:Show()
+		book.tweaks.newLabel = label
+	end
+	if book.gear.newLabel then
+		book.gear.newLabel:ClearAllPoints()
+		book.gear.newLabel:SetPoint("RIGHT", book.tweaks, "LEFT", -4, 0)
+	end
+
 	-- the column: a plain dark ground, see-through
 	local left = CreateFrame("Frame", nil, book)
 	left:SetPoint("TOPLEFT", 8, -PANELS_TOP)
@@ -281,10 +310,31 @@ local function Label(item)
 	return item.name
 end
 
+-- Notes (explanations) aren't written out on the pages: each is an "i" at
+-- the right end of the row it belongs to (its header, or the row above it),
+-- its text shown with the mouse over it. Notes for the same row share one.
+local function InfoFor(pf, width, rowY, title, text)
+	local info = pf.lastInfo
+	if info and info.rowY == rowY then
+		info.infoText = info.infoText .. "\n\n" .. text
+		return
+	end
+	info = W.Info(pf, title or ns.G("INFO", "Info"), text)
+	info.infoText = text
+	info.rowY = rowY
+	info:SetPoint("TOPRIGHT", pf, "TOPLEFT", width, -(rowY + 2))
+	pf.lastInfo = info
+end
+
 local function RenderItems(pf, items, y, width)
 	local CW = width or CW
+	-- the row a note goes with: its header's, else the last row's
+	local rowY, rowTitle
 	for _, item in ipairs(items) do
 		local kind = item.kind
+		if kind ~= "note" then
+			rowY, rowTitle = y, item.name
+		end
 		if kind == "header" then
 			y = W.Header(pf, y, CW, item.name)
 		elseif kind == "title" then
@@ -319,10 +369,9 @@ local function RenderItems(pf, items, y, width)
 			W.TipScripts(b, item.name, item.tooltip)
 			y = y + 26 + 10
 		elseif kind == "note" then
-			local fs, h = W.Text(pf, W.FONT_SMALL, CW - 26, item.name, 0.8)
-			-- tucked under the row above; the first one on a page stays inside it
-			fs:SetPoint("TOPLEFT", pf, "TOPLEFT", 26, -math.max(y - 6, 0))
-			y = y + h + 6
+			if item.name and item.name ~= "" then
+				InfoFor(pf, CW, rowY or y, rowTitle, item.name)
+			end
 		elseif kind == "button" then
 			y = y + 4
 			local b = W.Button(pf, 240, item.name, item.func, 24)
@@ -343,6 +392,58 @@ local function RenderItems(pf, items, y, width)
 		end
 	end
 	return y
+end
+
+-- The groups (each from a header to the next) in boxes with a bronze edge,
+-- one under the other, from y; what comes before the first header goes on
+-- the page itself. Returns the new y.
+local BRONZE = { 0.72, 0.53, 0.3 }
+local function Boxes(page, groups, width, y)
+	local backdrop = BackdropTemplateMixin and "BackdropTemplate" or nil
+	local PAD_IN = 10
+	y = y or 0
+	for _, group in ipairs(groups) do
+		local box = CreateFrame("Frame", nil, page, backdrop)
+		box:SetPoint("TOPLEFT", 0, -y)
+		box:SetWidth(width)
+		if box.SetBackdrop then
+			box:SetBackdrop({
+				bgFile = "Interface\\Buttons\\WHITE8X8",
+				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				edgeSize = 12,
+				insets = { left = 3, right = 3, top = 3, bottom = 3 },
+			})
+			box:SetBackdropColor(0, 0, 0, 0.25)
+			box:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
+		end
+		local inner = CreateFrame("Frame", nil, box)
+		inner:SetPoint("TOPLEFT", PAD_IN, -PAD_IN)
+		inner:SetWidth(width - PAD_IN * 2)
+		inner.refreshers = page.refreshers
+		local h = RenderItems(inner, group, 0, width - PAD_IN * 2)
+		inner:SetHeight(h)
+		box:SetHeight(h + PAD_IN * 2 - 6)
+		y = y + h + PAD_IN * 2 - 6 + 10
+	end
+	return y
+end
+U.Boxes = Boxes
+
+-- a page's items cut at each header: what comes first (no header), then
+-- one list per header
+local function Grouped(items)
+	local lead, groups, current = {}, {}, nil
+	for _, item in ipairs(items) do
+		if item.kind == "header" then
+			current = { item }
+			groups[#groups + 1] = current
+		elseif current then
+			current[#current + 1] = item
+		else
+			lead[#lead + 1] = item
+		end
+	end
+	return lead, groups
 end
 
 local function NewPage(width)
@@ -375,7 +476,14 @@ local function BuildSettingsPage(page)
 			y = W.Header(pf, y, CW, ns.CategoryLabel("actionbars"))
 		end
 	end
-	y = RenderItems(pf, page.items, y, CW)
+	if page.boxed then
+		-- each part in its box (Interface Tweaks)
+		local lead, groups = Grouped(page.items)
+		y = RenderItems(pf, lead, y, CW)
+		y = Boxes(pf, groups, CW - 4, y)
+	else
+		y = RenderItems(pf, page.items, y, CW)
+	end
 	pf:SetHeight(y + 10)
 	return pf
 end
@@ -955,6 +1063,32 @@ local function CreateNav()
 	nav.backup = card
 end
 
+-- new tweaks not seen yet (Changelog.lua: the "tweaks" ones)
+function ns.TweaksNew()
+	for key, where in pairs(ns.NEW_FEATURES or {}) do
+		if where == "tweaks" and ns.IsNew(key) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The wrench: the Interface Tweaks page, on the right; its new ones seen
+function ns.TweaksPage()
+	ns.LeaveForm(function()
+		ns.Select("setgo", 2)
+		for key, where in pairs(ns.NEW_FEATURES or {}) do
+			if where == "tweaks" then
+				ns.SeeNew(key)
+			end
+		end
+		local b = book and book.tweaks
+		if b and b.newLabel then
+			b.newLabel:Hide()
+		end
+	end)
+end
+
 -- The gear: SetGo!'s settings page (Settings.lua), on the right
 function ns.GearMenu()
 	ns.LeaveForm(function()
@@ -1194,7 +1328,7 @@ local function PagesOf(group)
 	if group == "setgo" then
 		return {
 			{ key = "setgo", title = L.SETGO_TITLE, items = ns.SetGoItems(), own = true },
-			{ key = "tweaks", title = L.TWEAKS_TITLE, items = ns.TweaksItems(), own = true },
+			{ key = "tweaks", title = L.TWEAKS_TITLE, items = ns.TweaksItems(), own = true, boxed = true },
 			{ key = "backup", title = L.BACKUP_TITLE, items = ns.BackupItems(), own = true },
 		}
 	end
@@ -1259,7 +1393,7 @@ local function SyncDraft()
 	local f = ns.form
 	local open = frame and frame:IsShown() and ns.creating and f
 	ns.optionsDraft = nil
-	if open and state.group == "newpreset" and f.tab == "addons" and f.customModules then
+	if open and state.group == "newpreset" and f.tab == "modules" and f.customModules then
 		if ns.ModuleVars and not ns.moduleVars then
 			ns.ModuleVars()
 		end

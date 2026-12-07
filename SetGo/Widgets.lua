@@ -443,7 +443,7 @@ function W.PageArrow(parent, dir, onClick)
 end
 
 -- Blizzard's "i" button: a longer explanation of what is next to it, shown
--- on a click (again, or the mouse leaving it: gone)
+-- with the mouse over it (a click shows or hides it too)
 function W.Info(parent, title, text)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(20, 20)
@@ -459,8 +459,11 @@ function W.Info(parent, title, text)
 		if GameTooltip:IsOwned(self) and GameTooltip:IsShown() then
 			HideTip()
 		else
-			ShowTip(self, title, text)
+			ShowTip(self, title, self.infoText or text)
 		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		ShowTip(self, title, self.infoText or text)
 	end)
 	b:SetScript("OnLeave", HideTip)
 	return b

@@ -59,7 +59,7 @@ local L = {
 	LOOK_SOFT = "Soft",
 	LOOK_BORDERED = "Bordered",
 	FONT = "Chat font",
-	FONT_DESC = "The font of the chat messages, the typing box and the tab names. Only the game's own fonts. The size of the messages stays with Blizzard's chat settings.",
+	FONT_DESC = "The font of the chat messages, the typing box and the tab names. Only the game's own fonts. The size of the messages is the Chat text size option.",
 	FONT_BLIZZARD = "Blizzard default",
 	SPACING = "Space between lines",
 	SPACING_DESC = "Extra space between every line of chat, in pixels. Blizzard's chat has no way to space only whole messages.",
@@ -182,6 +182,10 @@ local L = {
 	KEY_DESC = "Opens or closes the Chat Board. It is also in the menu of the settings button. While it is open, the chat's Enter key writes in its box.",
 	OFF_IN_SETGO = "Speak! is switched off for this character. Switch it on in SetGo!, Modules.",
 	POPUP_RELOAD = "Reload the interface to put Blizzard's chat buttons back?",
+	CHAT_SIZE = "Chat text size",
+	CHAT_SIZE_DESC = "One size for the messages in every chat window. Each window: every window keeps the size set in Blizzard's chat menu. Changing it reloads the interface.",
+	CHAT_SIZE_EACH = "Each window",
+	POPUP_RELOAD_SIZE = "Reload the interface to change the chat text size?",
 	OLD_CHAT = "SetGo! Speak!: the old SetGo_Chat is still installed. Its settings were copied. Delete the SetGo_Chat folder and reload; until then Speak! stays off.",
 }
 if GetLocale() == "ptBR" then
@@ -191,7 +195,7 @@ if GetLocale() == "ptBR" then
 	L.LOOK_SOFT = "Esbatido"
 	L.LOOK_BORDERED = "Com moldura"
 	L.FONT = "Fonte do chat"
-	L.FONT_DESC = "A fonte das mensagens, da caixa de escrita e dos nomes dos separadores. Só as fontes do jogo. O tamanho das mensagens continua nas definições de chat da Blizzard."
+	L.FONT_DESC = "A fonte das mensagens, da caixa de escrita e dos nomes dos separadores. Só as fontes do jogo. O tamanho das mensagens é a opção Tamanho do texto do chat."
 	L.FONT_BLIZZARD = "A da Blizzard"
 	L.SPACING = "Espaço entre linhas"
 	L.SPACING_DESC = "Espaço extra entre todas as linhas do chat, em píxeis. O chat da Blizzard não permite espaçar só as mensagens inteiras."
@@ -314,6 +318,10 @@ if GetLocale() == "ptBR" then
 	L.KEY_DESC = "Abre ou fecha o Quadro. Também está no menu do botão de definições. Enquanto está aberto, a tecla Enter do chat escreve na caixa dele."
 	L.OFF_IN_SETGO = "O Speak! está desligado nesta personagem. Liga-o no SetGo!, Módulos."
 	L.POPUP_RELOAD = "Recarregar a interface para repor os botões do chat da Blizzard?"
+	L.CHAT_SIZE = "Tamanho do texto do chat"
+	L.CHAT_SIZE_DESC = "Um só tamanho para as mensagens de todas as janelas do chat. Cada janela: cada uma fica com o tamanho escolhido no menu do chat da Blizzard. Mudar isto recarrega a interface."
+	L.CHAT_SIZE_EACH = "Cada janela"
+	L.POPUP_RELOAD_SIZE = "Recarregar a interface para mudar o tamanho do texto do chat?"
 	L.OLD_CHAT = "SetGo! Speak!: o antigo SetGo_Chat ainda está instalado. As definições dele foram copiadas. Apaga a pasta SetGo_Chat e recarrega; até lá o Speak! fica desligado."
 end
 
@@ -363,7 +371,7 @@ end
 local DEFAULTS = {
 	look = "bordered", font = "BLIZZARD", spacing = 0, bgAlpha = 0.5,
 	tabSelected = 0.5, tabOther = 0.25, tabSize = 12, glow = true,
-	buttons = true, buttonAlpha = 0.5, channels = true, channelsFont = 14,
+	buttons = true, buttonAlpha = 0.5, channels = true, channelsFont = 14, chatSize = 0,
 }
 
 local function Get(key)
@@ -810,7 +818,8 @@ end
 
 local original = {} -- [fontInstance] = Blizzard's file, to go back to
 
-local function SetFontOn(object)
+-- forceSize: the messages' size (Chat text size), else the object's own
+local function SetFontOn(object, forceSize)
 	if not object or not object.GetFont then
 		return
 	end
@@ -821,9 +830,21 @@ local function SetFontOn(object)
 	if original[object] == nil then
 		original[object] = file or false
 	end
-	local want = FontFile() or original[object]
-	if want and want ~= file then
-		object:SetFont(want, size, flags)
+	local want = FontFile() or original[object] or file
+	local wantSize = forceSize or size
+	if want and (want ~= file or math.abs(wantSize - size) > 0.01) then
+		object:SetFont(want, wantSize, flags)
+	end
+end
+
+-- Chat text size: one size for every window's messages (0: each window
+-- keeps Blizzard's own). Set on the window only, not saved in Blizzard's
+-- chat settings, so going back to 0 (and a reload) gives each window its
+-- own size again. Changing it reloads (see Items).
+local function ChatSize()
+	local n = tonumber(Get("chatSize"))
+	if n and n > 0 then
+		return n
 	end
 end
 
@@ -834,7 +855,7 @@ local function ApplyFont(name)
 	if not frame then
 		return
 	end
-	SetFontOn(frame)
+	SetFontOn(frame, ChatSize())
 	local box = _G[name .. "EditBox"]
 	if box then
 		SetFontOn(box)
@@ -4194,6 +4215,14 @@ local function Items()
 	end
 	local look = Setting("look", L.LOOK, L.LOOK_DESC, ApplyLook)
 	local font = Setting("font", L.FONT, L.FONT_DESC, EachWindow(ApplyFont))
+	-- changed on the page: a reload puts it on (a profile reloads by itself:
+	-- .reload, read by SetGo!'s ApplyProfile)
+	local chatSize = Setting("chatSize", L.CHAT_SIZE, L.CHAT_SIZE_DESC, function()
+		if not SetGo.applyingModules then
+			StaticPopup_Show("SETGO_CONFIRM", L.POPUP_RELOAD_SIZE, nil, { onAccept = ReloadUI })
+		end
+	end)
+	chatSize.reload = true
 	local spacing = Setting("spacing", L.SPACING, L.SPACING_DESC, EachWindow(ApplySpacing))
 	local bgAlpha = Setting("bgAlpha", L.BG_ALPHA, L.BG_ALPHA_DESC, function()
 		for frame in pairs(bodies) do
@@ -4241,11 +4270,22 @@ local function Items()
 		list[#list + 1] = { value = "BLIZZARD", label = L.FONT_BLIZZARD }
 		return list
 	end
+	-- Blizzard's chat sizes (its right click menu), each window's own first
+	local function SizeOptions()
+		local list = { { value = 0, label = L.CHAT_SIZE_EACH } }
+		local sizes = type(CHAT_FONT_HEIGHTS) == "table" and CHAT_FONT_HEIGHTS or { 12, 14, 16, 18, 20, 22, 24 }
+		local template = type(FONT_SIZE_TEMPLATE) == "string" and FONT_SIZE_TEMPLATE or "%d"
+		for _, n in ipairs(sizes) do
+			list[#list + 1] = { value = n, label = template:format(n) }
+		end
+		return list
+	end
 	local alpha = Formatted(0, 1, 20, Percent)
 	items = {
 		{ kind = "header", name = L.SEC_LOOK },
 		{ kind = "dropdown", setting = look, settings = { look }, name = L.LOOK, tooltip = L.LOOK_DESC, options = LookOptions },
 		{ kind = "dropdown", setting = font, settings = { font }, name = L.FONT, tooltip = L.FONT_DESC, options = FontOptions },
+		{ kind = "dropdown", setting = chatSize, settings = { chatSize }, name = L.CHAT_SIZE, tooltip = L.CHAT_SIZE_DESC, options = SizeOptions },
 		{ kind = "slider", setting = spacing, settings = { spacing }, name = L.SPACING, tooltip = L.SPACING_DESC, options = Formatted(0, 10, 10, Pixels) },
 		{ kind = "header", name = L.SEC_BACKGROUND },
 		{ kind = "slider", setting = bgAlpha, settings = { bgAlpha }, name = L.BG_ALPHA, tooltip = L.BG_ALPHA_DESC, options = alpha },

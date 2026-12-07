@@ -435,36 +435,10 @@ local function Items()
 	return items
 end
 
-local BRONZE = { 0.72, 0.53, 0.3 }
-
--- the groups in boxes with a bronze edge, one under the other
+-- the groups in boxes with a bronze edge, one under the other (UI.lua's,
+-- shared with the Interface Tweaks)
 local function Boxes(page, groups, width)
-	local backdrop = BackdropTemplateMixin and "BackdropTemplate" or nil
-	local y, PAD_IN = 0, 10
-	for _, group in ipairs(groups) do
-		local box = CreateFrame("Frame", nil, page, backdrop)
-		box:SetPoint("TOPLEFT", 0, -y)
-		box:SetWidth(width)
-		if box.SetBackdrop then
-			box:SetBackdrop({
-				bgFile = "Interface\\Buttons\\WHITE8X8",
-				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-				edgeSize = 12,
-				insets = { left = 3, right = 3, top = 3, bottom = 3 },
-			})
-			box:SetBackdropColor(0, 0, 0, 0.25)
-			box:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
-		end
-		local inner = CreateFrame("Frame", nil, box)
-		inner:SetPoint("TOPLEFT", PAD_IN, -PAD_IN)
-		inner:SetWidth(width - PAD_IN * 2)
-		inner.refreshers = page.refreshers
-		local h = ns.ui.RenderItems(inner, group, 0, width - PAD_IN * 2)
-		inner:SetHeight(h)
-		box:SetHeight(h + PAD_IN * 2 - 6)
-		y = y + h + PAD_IN * 2 - 6 + 10
-	end
-	return y
+	return ns.ui.Boxes(page, groups, width, 0)
 end
 
 local page

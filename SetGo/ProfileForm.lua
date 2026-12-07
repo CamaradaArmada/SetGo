@@ -25,11 +25,12 @@ local U = ns.ui
 local form = {}
 ns.form = form
 
--- Layout (its layout, bars and frames, then the settings), Addons (the
--- modules, then the other addons) and Interface Tweaks
-local ALL_TABS = { "layout", "addons", "tweaks" }
+-- Layout (its layout, bars and frames, then the settings), Modules and
+-- Addons (the other addons). Interface Tweaks are the account's now, on the
+-- wrench next to the gear (UI.lua).
+local ALL_TABS = { "layout", "modules", "addons" }
 -- the old tabs, now parts of these
-local TAB_OF = { settings = "layout", modules = "addons" }
+local TAB_OF = { settings = "layout", tweaks = "layout" }
 
 -- other addons installed (Ace3 ones may load later, on demand: looked at
 -- each time)
@@ -37,8 +38,25 @@ local function HasOtherAddons()
 	return ns.AddonList and (#ns.AddonList() > 0 or #ns.AceAddons() > 0) or false
 end
 
+-- the tabs there are: Modules unless SetGo!'s settings switched them all
+-- off, Addons while there are other addons
+local function Has(tab)
+	if tab == "modules" then
+		return not (ns.db and ns.db.modulesOff)
+	elseif tab == "addons" then
+		return HasOtherAddons()
+	end
+	return true
+end
+
 local function Tabs()
-	return ALL_TABS
+	local list = {}
+	for _, tab in ipairs(ALL_TABS) do
+		if Has(tab) then
+			list[#list + 1] = tab
+		end
+	end
+	return list
 end
 local BLIZZARD_TINT = { 0.12, 0.23, 0.45 } -- Blizzard's layouts: blue ink
 local CELL_GAP = 3
@@ -459,7 +477,11 @@ function ns.OpenForm(edit, tab)
 end
 
 function ns.ShowFormTab(tab)
-	form.tab = TAB_OF[tab] or tab
+	tab = TAB_OF[tab] or tab
+	if not Has(tab) then
+		tab = "layout"
+	end
+	form.tab = tab
 	ns.Select("newpreset")
 end
 
@@ -1231,15 +1253,6 @@ local function CreateHead(rightPage, width)
 		end
 		prev = t
 		head.tabs[tab] = t
-		-- Blizzard's "New" on Interface Tweaks while it has unseen features
-		if tab == "tweaks" and C_XMLUtil and C_XMLUtil.GetTemplateInfo
-			and C_XMLUtil.GetTemplateInfo("NewFeatureLabelNoAnimateTemplate") then
-			local label = CreateFrame("Frame", nil, t, "NewFeatureLabelNoAnimateTemplate")
-			-- where Blizzard puts it on its top tabs (the friends list's)
-			label:SetPoint("RIGHT", t, "BOTTOMRIGHT", 28, 0)
-			label:SetFrameLevel(t:GetFrameLevel() + 5)
-			head.newLabel = label
-		end
 	end
 	-- a line under the tabs, the width of the panel
 	local rule = head:CreateTexture(nil, "ARTWORK")
@@ -1389,14 +1402,7 @@ function ns.RefreshFormHead(onForm)
 	head.import:SetEnabled(form.edit ~= nil)
 	for tab, t in pairs(head.tabs) do
 		t:SetOn(tab == form.tab)
-		t:Show()
-	end
-	if head.newLabel then
-		local any = false
-		for key, where in pairs(ns.NEW_FEATURES or {}) do
-			any = any or (where == "tweaks" and ns.IsNew(key))
-		end
-		head.newLabel:SetShown(any)
+		t:SetShown(Has(tab))
 	end
 	ns.RefreshFormButton()
 end
@@ -2499,15 +2505,12 @@ function ns.RefreshNewPreset()
 	local tab = not form.choosing and form.tab or nil
 	np.choiceBody:SetShown(form.choosing and true or false)
 	np.layoutScroll:SetShown(tab == "layout")
-	np.addonsScroll:SetShown(tab == "addons")
-	-- the reload line belongs to the Addons tab (set again below when open)
+	-- Modules and Addons share one scrolling list: one part shown at a time
+	np.addonsScroll:SetShown(tab == "modules" or tab == "addons")
+	-- the reload line belongs to those two tabs (set again below when open)
 	np.addonsReload:Hide()
-	np.addonsBody:SetShown(HasOtherAddons())
-	-- leaving Interface Tweaks: its new features have been seen
-	if np.tweaksBody:IsShown() and tab ~= "tweaks" and np.SeeTweaks then
-		np.SeeTweaks()
-	end
-	np.tweaksBody:SetShown(tab == "tweaks")
+	np.modulesBody:SetShown(tab == "modules")
+	np.addonsBody:SetShown(tab == "addons" and HasOtherAddons())
 	if form.choosing then
 		for _, c in ipairs(np.presetCards or {}) do
 			local on = form.pick ~= nil and (form.pick == c.entry
@@ -2521,23 +2524,22 @@ function ns.RefreshNewPreset()
 			end
 		end
 		return
+	elseif tab == "modules" then
+		local y = RefreshModulesBody()
+		np.addonsChild:SetHeight(y + 8)
+		-- a module switched on or off: the game reloads when applied
+		local modsChanged = form.customModules and not SameFlags(form.modules, (form.orig or {}).modules)
+		np.addonsReload:SetShown(modsChanged and true or false)
 	elseif tab == "addons" then
-		-- one list: the modules (unless SetGo!'s settings switched them all
-		-- off), then the other addons under them
-		local modulesOff = ns.db and ns.db.modulesOff
-		np.modulesBody:SetShown(not modulesOff)
-		local y = modulesOff and 0 or RefreshModulesBody()
+		local y = 0
 		if HasOtherAddons() then
 			np.addonsBody:ClearAllPoints()
-			np.addonsBody:SetPoint("TOPLEFT", np.addonsChild, "TOPLEFT", 0, -(y + 6))
-			y = y + 6 + RefreshAddonsBody()
+			np.addonsBody:SetPoint("TOPLEFT", np.addonsChild, "TOPLEFT", 0, 0)
+			y = RefreshAddonsBody()
 		end
 		np.addonsChild:SetHeight(y + 8)
-		-- a module or addon switched on or off: the game reloads when applied
-		local modsChanged = form.customModules and not SameFlags(form.modules, (form.orig or {}).modules)
-		np.addonsReload:SetShown((modsChanged or AddonsChanged()) and true or false)
-	elseif tab == "tweaks" then
-		np.RefreshTweaks()
+		-- an addon switched on or off: the game reloads when applied
+		np.addonsReload:SetShown(AddonsChanged() and true or false)
 	else
 		RefreshLayoutBody()
 		RefreshSettingsBody()
@@ -2597,8 +2599,9 @@ function ns.CreateProfileForm()
 	child:SetHeight((np.layoutH or 0) + 16 + (np.settingsH or 0) + 6)
 	scroll:Hide()
 
-	-- Addons: one list that scrolls, the modules on top, the other addons
-	-- under them (when there are any); what opens pushes the rest down
+	-- Modules and Addons: one list that scrolls, showing the modules on the
+	-- Modules tab and the other addons on the Addons tab; what opens pushes
+	-- the rest down
 	local ascroll = CreateFrame("ScrollFrame", nil, np, ScrollTemplate())
 	ascroll:SetPoint("TOPLEFT", U.PAD, -BODY_TOP)
 	ascroll:SetSize(listW, BODY_H - 18)
@@ -2618,103 +2621,6 @@ function ns.CreateProfileForm()
 	np.addonsReload:SetPoint("TOPLEFT", np, "TOPLEFT", U.PAD, -(BODY_TOP + BODY_H - 14))
 	np.addonsReload:Hide()
 	np.moduleReload = np.addonsReload
-
-	-- Interface Tweaks: their page, as the gear's pages draw it (built the
-	-- first time it shows). They are the profile in use's, and change at once.
-	local tweaks = CreateFrame("Frame", nil, np)
-	tweaks:SetPoint("TOPLEFT", U.PAD, -BODY_TOP)
-	tweaks:SetSize(width, BODY_H)
-	tweaks:Hide()
-	np.tweaksBody = tweaks
-	tweaks.note = W.Text(tweaks, W.FONT_SMALL, width, "", 0.8)
-	tweaks.note:SetPoint("TOPLEFT", 0, 0)
-	-- each part (Action bars, Minimap...) in a box with a bronze edge; the
-	-- explanations left out (their tooltips keep them)
-	local BRONZE = { 0.72, 0.53, 0.3 }
-	local backdrop = BackdropTemplateMixin and "BackdropTemplate" or nil
-	function np.SeeTweaks()
-		for key, dot in pairs(tweaks.dots or {}) do
-			ns.SeeNew(key)
-			dot:Hide()
-		end
-	end
-	function np.RefreshTweaks()
-		tweaks.note:Hide()
-		if not tweaks.scroll then
-			local ts = CreateFrame("ScrollFrame", nil, tweaks, ScrollTemplate())
-			ts:SetPoint("TOPLEFT", 0, 0)
-			ts:SetSize(listW, BODY_H)
-			if ts.ScrollBar and ts.ScrollBar.SetHideIfUnscrollable then
-				ts.ScrollBar:SetHideIfUnscrollable(true)
-			end
-			local page = CreateFrame("Frame", nil, ts)
-			page:SetWidth(listW)
-			page.refreshers = {}
-			-- the items in groups, each starting at a header
-			local groups, current = {}, nil
-			for _, item in ipairs(ns.TweaksItems()) do
-				if item.kind == "header" or not current then
-					current = {}
-					groups[#groups + 1] = current
-				end
-				if item.kind ~= "note" then
-					current[#current + 1] = item
-				end
-			end
-			local y, PAD_IN = 0, 10
-			for i = #groups, 1, -1 do
-				if #groups[i] == 0 then
-					table.remove(groups, i)
-				end
-			end
-			for _, group in ipairs(groups) do
-				local box = CreateFrame("Frame", nil, page, backdrop)
-				box:SetPoint("TOPLEFT", 0, -y)
-				box:SetWidth(listW - 2)
-				box.refreshers = page.refreshers
-				if box.SetBackdrop then
-					box:SetBackdrop({
-						bgFile = "Interface\\Buttons\\WHITE8X8",
-						edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-						edgeSize = 12,
-						insets = { left = 3, right = 3, top = 3, bottom = 3 },
-					})
-					box:SetBackdropColor(0, 0, 0, 0.25)
-					box:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
-				end
-				local inner = CreateFrame("Frame", nil, box)
-				inner:SetPoint("TOPLEFT", PAD_IN, -PAD_IN)
-				inner:SetWidth(listW - 2 - PAD_IN * 2)
-				inner.refreshers = page.refreshers
-				-- item by item: a blue dot left of each new feature, until seen
-				local h = 0
-				for _, item in ipairs(group) do
-					local at = h
-					h = U.RenderItems(inner, { item }, h, listW - 2 - PAD_IN * 2)
-					if item.newKey and ns.IsNew(item.newKey) then
-						local dot = inner:CreateTexture(nil, "OVERLAY")
-						dot:SetSize(12, 12)
-						if not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("plunderstorm-new-dot-sm")
-							and dot:SetAtlas("plunderstorm-new-dot-sm") ~= false) then
-							dot:SetAtlas("communities-icon-notification")
-						end
-						dot:SetPoint("RIGHT", inner, "TOPLEFT", -1, -(at + 7))
-						tweaks.dots = tweaks.dots or {}
-						tweaks.dots[item.newKey] = dot
-					end
-				end
-				inner:SetHeight(h)
-				box:SetHeight(h + PAD_IN * 2 - 6)
-				y = y + h + PAD_IN * 2 - 6 + 10
-			end
-			page:SetHeight(y + 4)
-			ts:SetScrollChild(page)
-			tweaks.scroll, tweaks.page = ts, page
-		end
-		for _, refresh in ipairs(tweaks.page.refreshers) do
-			refresh()
-		end
-	end
 
 	CreateHead(rightPage, width)
 	CreateFoot(rightPage, width)

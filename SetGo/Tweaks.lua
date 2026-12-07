@@ -16,8 +16,8 @@ local Try = ns.Try
 
 local T = {
 	TITLE = "UI Tweaks",
-	DESC = "Experimental changes to Blizzard's interface. Each profile keeps its own.",
-	NOTE = "Saved in the profile in use, but not part of it: they aren't copied, exported or in presets. A new profile starts with all of them off.",
+	DESC = "Experimental changes to Blizzard's interface. The same for every profile and character.",
+	NOTE = "The same for every profile and character on this account. The bars' art and the XP bar's width go with the Edit Mode layout in use.",
 	LOOT = "Loot",
 	SPARKLES = "Quest item sparkles",
 	SPARKLES_DESC = "Quest items on the ground always show the game's loot sparkle, even after a graphics preset turns it off. Switching it off takes effect after restarting the game (/reload is not enough). Forever Loot Sparkles does the same: you don't need both.",
@@ -25,6 +25,7 @@ local T = {
 	SPARKLES_RESTART = "Restart the game to remove the quest item sparkles. /reload is not enough.",
 	BARS = "Action bars",
 	BARS_NOTE = "Action bar 1's art on other bars: the frame around the bar, the slot behind each button and, at the smallest padding, the dividers.",
+	LAYOUT_NOW = "The bars' art and the XP bar's width are kept for the Edit Mode layout in use: %s.",
 	BAR = "Action Bar %d",
 	BAR_DESC = "Draws action bar 1's art on this bar.",
 	XP = "Experience bar",
@@ -60,6 +61,7 @@ local T = {
 	QSHARE_NOANSWER = "No answer",
 	QFILTER_TITLE = "Quest filter",
 	QFILTER_ALL = "All",
+	QFILTER_BOTH = "Both",
 	QFILTER_DONE = "Completed",
 	QFILTER_OPEN = "Not Completed",
 	QFILTER_HERE = "Current Zone",
@@ -84,6 +86,11 @@ local T = {
 	TRACK_HINT_TOGGLE = "Left click: on or off",
 	TRACK_HINT_CHOOSE = "Right click: choose",
 	TRACK_OFF = "Off",
+	MMB = "Minimap buttons",
+	MMB_DESC = "Gathers the other addons' minimap buttons in the Quick Menu, under its other options. None: they stay on the minimap. While any is gathered, buttons from addons you add later are gathered too. Blizzard's buttons and SetGo!'s stay on the minimap.",
+	MMB_NONE = "None",
+	MMB_ALL = "All",
+	MMB_SOME = "%d gathered",
 	TRACK_COMBAT = "The tracking skill can't be chosen in combat.",
 	TRACK_AT = "SetGo! Tracker: x %.1f, y %.1f from the minimap's middle.",
 	DAMAGE = "Damage Meter",
@@ -98,8 +105,8 @@ if GetLocale() == "ptBR" then
 	T.DMRESET_DESC = "Um botão ao lado do menu de sessões do medidor de dano que apaga todas as sessões (a actual e a total)."
 	T.DMRESET_TITLE = "Reset"
 	T.DMRESET_HINT = "Apaga todas as sessões: a actual e a total."
-	T.DESC = "Alterações experimentais à interface da Blizzard. Cada perfil tem as suas."
-	T.NOTE = "Guardadas no perfil em uso, mas não fazem parte dele: não são copiadas, exportadas nem vão nos presets. Um perfil novo começa com todas desligadas."
+	T.DESC = "Alterações experimentais à interface da Blizzard. Iguais em todos os perfis e personagens."
+	T.NOTE = "Iguais em todos os perfis e personagens desta conta. A arte das barras e a largura da barra de XP vão com o layout do Edit Mode em uso."
 	T.LOOT = "Saque"
 	T.SPARKLES = "Brilho nos objectos de missão"
 	T.SPARKLES_DESC = "Os objectos de missão no chão mostram sempre o brilho de saque do jogo, mesmo depois de um preset de gráficos o desligar. Desligar só faz efeito depois de reiniciar o jogo (/reload não chega). O Forever Loot Sparkles faz o mesmo: não precisas dos dois."
@@ -107,6 +114,7 @@ if GetLocale() == "ptBR" then
 	T.SPARKLES_RESTART = "Reinicia o jogo para tirar o brilho dos objectos de missão. /reload não chega."
 	T.BARS = "Barras de acção"
 	T.BARS_NOTE = "A arte da barra de acção 1 noutras barras: a moldura à volta da barra, o fundo de cada botão e, com o espaçamento mínimo, os separadores."
+	T.LAYOUT_NOW = "A arte das barras e a largura da barra de XP ficam guardadas para o layout do Edit Mode em uso: %s."
 	T.BAR = "Barra de acção %d"
 	T.BAR_DESC = "Desenha a arte da barra de acção 1 nesta barra."
 	T.XP = "Barra de experiência"
@@ -142,6 +150,7 @@ if GetLocale() == "ptBR" then
 	T.QSHARE_NOANSWER = "Sem resposta"
 	T.QFILTER_TITLE = "Filtro das missões"
 	T.QFILTER_ALL = "Todas"
+	T.QFILTER_BOTH = "Ambas"
 	T.QFILTER_DONE = "Acabadas"
 	T.QFILTER_OPEN = "Por acabar"
 	T.QFILTER_HERE = "Zona actual"
@@ -166,6 +175,11 @@ if GetLocale() == "ptBR" then
 	T.TRACK_HINT_TOGGLE = "Clique esquerdo: ligar ou desligar"
 	T.TRACK_HINT_CHOOSE = "Clique direito: escolher"
 	T.TRACK_OFF = "Desligado"
+	T.MMB = "Botões do minimapa"
+	T.MMB_DESC = "Junta os botões do minimapa dos outros addons no Menu rápido, por baixo das outras opções. Nenhum: ficam no minimapa. Enquanto houver algum junto, os botões dos addons que instalares depois também são juntos. Os botões da Blizzard e o do SetGo! ficam no minimapa."
+	T.MMB_NONE = "Nenhum"
+	T.MMB_ALL = "Todos"
+	T.MMB_SOME = "%d juntos"
 	T.TRACK_COMBAT = "Não é possível escolher a habilidade de tracking em combate."
 	T.TRACK_AT = "SetGo! Tracker: x %.1f, y %.1f a partir do meio do minimapa."
 end
@@ -180,53 +194,139 @@ ns.TWEAKS_ICON = "Interface\\Icons\\INV_Misc_Wrench_01"
 -- the messages SetGo!'s settings can switch off (Settings.lua)
 ns.TWEAK_MESSAGES = { T.TRACK_AT }
 
-local function Key()
-	local name = ns.ActivePreset and ns.ActivePreset()
-	local p = name and ns.ProfileOf(name)
-	if p then
-		return p.id or name
-	end
-	return "none"
+-- The tweaks are the account's: one set for every profile and character
+-- (SetGoDB.tweakAll), outside the profiles. Two go with the Edit Mode layout
+-- in use instead (SetGoDB.tweakLayouts[layout]): which bars have art, and
+-- the XP bar's width. A layout without its own yet reads the template
+-- (tweakLayouts.default), and gets its own copy the first time one changes.
+--   Before (build 85 and older): SetGoDB.tweaks[profile id], one set per
+--   profile. Moved once (Migrate): the profile in use gives both.
+
+-- (in a block: this file's main chunk is near Lua's 200 locals)
+local LayoutKey, Store
+local layoutCache = {} -- key, stamp: the active layout's key, read once per frame
+do
+
+-- the ones kept per layout
+local function LayoutVar(var)
+	return var == "SETGO_TWEAK_XPBAR_WIDTH" or var:find("^SETGO_TWEAK_BARART_") ~= nil
 end
 
-local function Store()
-	if type(ns.db.tweaks) ~= "table" then
-		ns.db.tweaks = {}
+-- the active Edit Mode layout: "preset:2" or "layout:<name>", read again
+-- once per frame at most
+function LayoutKey()
+	local now = GetTime()
+	if layoutCache.key and layoutCache.stamp == now then
+		return layoutCache.key
 	end
-	local key = Key()
-	if type(ns.db.tweaks[key]) ~= "table" then
-		ns.db.tweaks[key] = {}
+	local key = "none"
+	if ns.GetLayouts then
+		local list, active = ns.GetLayouts()
+		for _, l in ipairs(list) do
+			if l.index == active then
+				key = l.preset and ("preset:" .. l.index) or ("layout:" .. tostring(l.name))
+				break
+			end
+		end
 	end
-	return ns.db.tweaks[key]
+	layoutCache.key, layoutCache.stamp = key, now
+	return key
+end
+
+-- the active layout's name as the player sees it (the page's note)
+function ns.TweaksLayoutName()
+	local list, active = ns.GetLayouts and ns.GetLayouts()
+	for _, l in ipairs(list or {}) do
+		if l.index == active then
+			return l.name
+		end
+	end
+end
+
+local function Copy(t)
+	local out = {}
+	for k, v in pairs(type(t) == "table" and t or {}) do
+		out[k] = v
+	end
+	return out
+end
+
+-- once: the profile in use's tweaks become everyone's, and its art and XP
+-- width every layout's (through the template)
+local function Migrate()
+	if ns.db.tweakAll then
+		return
+	end
+	local all, layout = {}, {}
+	local old = type(ns.db.tweaks) == "table" and ns.db.tweaks or {}
+	local name = ns.ActivePreset and ns.ActivePreset()
+	local p = name and ns.ProfileOf and ns.ProfileOf(name)
+	local src = (p and old[p.id or name]) or old.none
+	if not src then
+		-- no profile in use: the first set there is
+		for _, t in pairs(old) do
+			src = t
+			break
+		end
+	end
+	for var, v in pairs(type(src) == "table" and src or {}) do
+		if LayoutVar(var) then
+			layout[var] = v
+		else
+			all[var] = v
+		end
+	end
+	ns.db.tweakAll = all
+	ns.db.tweakLayouts = { default = layout }
+	ns.db.tweaks = nil
+end
+
+-- where a tweak is kept; write: the layout's own copy (made if needed)
+function Store(var, write)
+	Migrate()
+	if not LayoutVar(var) then
+		return ns.db.tweakAll
+	end
+	local layouts = ns.db.tweakLayouts
+	if type(layouts) ~= "table" then
+		layouts = { default = {} }
+		ns.db.tweakLayouts = layouts
+	end
+	local key = LayoutKey()
+	if type(layouts[key]) ~= "table" then
+		if not write then
+			return layouts.default or {}
+		end
+		layouts[key] = Copy(layouts.default)
+	end
+	return layouts[key]
+end
+
+end -- the storage's block
+
+-- the account's tweaks, for the ones kept in another file
+-- (MinimapButtons.lua)
+function ns.TweaksStore()
+	return Store("SETGO_TWEAK")
 end
 
 local function On(var)
-	return ns.db ~= nil and Store()[var] == true
+	return ns.db ~= nil and Store(var)[var] == true
 end
 
 local function Keep(var, on)
-	Store()[var] = on and true or nil
+	Store(var, true)[var] = on and true or nil
 end
 
 -- a number (nil: the default)
 local function Value(var, default)
-	local v = ns.db and tonumber(Store()[var])
+	local v = ns.db and tonumber(Store(var)[var])
 	return v or default
 end
 
 local function KeepValue(var, value, default)
 	value = tonumber(value)
-	Store()[var] = (value and value ~= default) and value or nil
-end
-
--- a deleted profile takes its tweaks with it
-local DeleteProfile = ns.DeleteProfile
-function ns.DeleteProfile(name)
-	local p = ns.ProfileOf and ns.ProfileOf(name)
-	DeleteProfile(name)
-	if p and p.id and type(ns.db.tweaks) == "table" then
-		ns.db.tweaks[p.id] = nil
-	end
+	Store(var, true)[var] = (value and value ~= default) and value or nil
 end
 
 local pendingCombat = false
@@ -1474,7 +1574,7 @@ end
 -- The tracker shows the quests being watched, so the filter changes which
 -- are (C_QuestLog's own watch calls; Questie follows them). Zones are the
 -- quest log's headers. Each click filters once: nothing follows the player.
---   Right click: the menu. All; Completed or Not Completed; Current Zone or
+--   Right click: the menu. All; Both, Completed or Not Completed; Current Zone or
 --   one zone; Untrack High Level; Track Shared Quests. Each choice is kept
 --   per character and applied at once.
 --   Left click: applies the kept filter again (Current Zone after moving).
@@ -1793,6 +1893,10 @@ local function QFilterMenu(self)
 			return MenuStay()
 		end)
 		Divider(root)
+		-- completed and not: clears the status and keeps the zone
+		root:CreateRadio(T.QFILTER_BOTH, function()
+			return f.status == nil
+		end, Pick("status", nil))
 		root:CreateRadio(T.QFILTER_DONE, function()
 			return f.status == "done"
 		end, Pick("status", "done"))
@@ -3039,23 +3143,39 @@ function ns.ApplyTweaks()
 	Try(ApplyDMReset)
 end
 
--- another profile in use here: its tweaks
-if ns.SetActiveProfile then
-	hooksecurefunc(ns, "SetActiveProfile", function()
-		ns.ApplyTweaks()
-		if ns.Refresh then
-			Try(ns.Refresh)
-		end
-	end)
+-- another Edit Mode layout in use: its bar art and XP width
+local appliedLayout
+local function LayoutChanged()
+	if not ns.db then
+		return
+	end
+	layoutCache.stamp = nil
+	local key = LayoutKey()
+	if key == appliedLayout then
+		return
+	end
+	appliedLayout = key
+	ApplyBars()
+	Try(ApplyXPBar)
+	if ns.Refresh then
+		Try(ns.Refresh)
+	end
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
+pcall(events.RegisterEvent, events, "EDIT_MODE_LAYOUTS_UPDATED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 pcall(events.RegisterEvent, events, "CVAR_UPDATE")
 events:SetScript("OnEvent", function(self, event, arg1)
-	if event == "PLAYER_LOGIN" then
+	if event == "EDIT_MODE_LAYOUTS_UPDATED" then
+		-- after Blizzard has laid the bars out for it
+		C_Timer.After(0, LayoutChanged)
+	elseif event == "PLAYER_LOGIN" then
 		-- after the bars are laid out, and again once the graphics settle
-		C_Timer.After(1, ns.ApplyTweaks)
+		C_Timer.After(1, function()
+			appliedLayout = (ns.db and LayoutKey()) or nil
+			ns.ApplyTweaks()
+		end)
 		C_Timer.After(5, function()
 			Try(ApplySparkles)
 		end)
@@ -3098,6 +3218,20 @@ function ns.TweaksItems()
 	end
 	items[#items + 1] = { kind = "header", name = T.BARS }
 	items[#items + 1] = { kind = "note", name = T.BARS_NOTE }
+	-- the layout these (and the XP width) are kept for, kept up to date
+	items[#items + 1] = { kind = "custom", build = function(page, y, width)
+		local W = ns.Widgets
+		local text = W.Text(page, W.FONT_SMALL, width, "", 0.8)
+		text:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -y)
+		local function Show()
+			text:SetText(T.LAYOUT_NOW:format(ns.TweaksLayoutName() or "?"))
+		end
+		Show()
+		if page.refreshers then
+			table.insert(page.refreshers, Show)
+		end
+		return y + (text:GetStringHeight() or 12) + 8
+	end }
 	-- one dropdown, a box per bar
 	local shown = {}
 	for _, def in ipairs(BARS) do
@@ -3203,6 +3337,88 @@ function ns.TweaksItems()
 		Try(ApplyTracking)
 	end)
 	items[#items + 1] = { kind = "checkbox", setting = track, settings = { track }, name = T.TRACK, tooltip = T.TRACK_DESC, newKey = "tracker" }
+	-- the other addons' minimap buttons, gathered on top of the Quick Menu
+	-- (MinimapButtons.lua): None, All, then a box per button
+	items[#items + 1] = { kind = "custom", build = function(page, y, width)
+		local W = ns.Widgets
+		local mm = ns.MinimapButtons
+		local label = W.Text(page, W.FONT_BODY, width, T.MMB)
+		label:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -y)
+		y = y + (label:GetStringHeight() or 14) + 5
+		local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+		dd:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -y)
+		dd:SetWidth(math.min(260, width - 4))
+		local function Summary()
+			if not (mm and mm.On()) then
+				return T.MMB_NONE
+			end
+			local n, all = 0, 0
+			for _, e in ipairs(mm.List()) do
+				all = all + 1
+				if mm.IsGathered(e.id) then
+					n = n + 1
+				end
+			end
+			return n == all and T.MMB_ALL or T.MMB_SOME:format(n)
+		end
+		local function ShowText()
+			local text = Summary()
+			if dd.OverrideText then
+				dd:OverrideText(text)
+			elseif dd.SetDefaultText then
+				dd:SetDefaultText(text)
+			end
+		end
+		dd:SetupMenu(function(_, root)
+			if not mm then
+				return
+			end
+			local function Done()
+				if InCombatLockdown() then
+					ns.Print(L.MSG_COMBAT)
+				end
+				ShowText()
+			end
+			root:CreateRadio(T.MMB_NONE, function()
+				return not mm.On()
+			end, function()
+				mm.Pick("NONE")
+				Done()
+			end)
+			root:CreateRadio(T.MMB_ALL, function()
+				if not mm.On() then
+					return false
+				end
+				for _, e in ipairs(mm.List()) do
+					if not mm.IsGathered(e.id) then
+						return false
+					end
+				end
+				return true
+			end, function()
+				mm.Pick("ALL")
+				Done()
+			end)
+			local list = mm.List()
+			if #list > 0 then
+				root:CreateDivider()
+			end
+			for _, e in ipairs(list) do
+				root:CreateCheckbox(tostring(e.label), function()
+					return mm.IsGathered(e.id)
+				end, function()
+					mm.Toggle(e.id)
+					Done()
+				end)
+			end
+		end)
+		W.TipScripts(dd, T.MMB, T.MMB_DESC, true)
+		ShowText()
+		if page.refreshers then
+			table.insert(page.refreshers, ShowText)
+		end
+		return y + 26 + 10
+	end }
 	-- buffs
 	items[#items + 1] = { kind = "header", name = T.BUFFS }
 	local hidden = ns.Pseudo(VAR_HIDDEN_BUFFS, T.HIDDEN_BUFFS, T.HIDDEN_BUFFS_DESC, false, function()

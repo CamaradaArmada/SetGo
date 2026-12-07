@@ -1,30 +1,28 @@
-# SetGo! 1.4.0
-
-## New: BlessYou!
-A new module with one button for your buffs. It shows what you're missing,
-what your group is missing, and a buff back for anyone who buffs you. Left
-click casts it. It uses group versions and greater blessings when they're
-worth it, and paladins can set a blessing priority. There's also a party menu,
-a macro you can drag to your bars, and an optional /thank. Type /blessyou or
-open its settings in SetGo!.
+# SetGo! 1.5.0
 
 ## SetGo!
-- **Damage Meter Reset Button** (Interface Tweaks): clears every session in
-  one click.
-- **Quick Menu:** buttons for Cooldown Manager, Click Casting and Quick
-  Keybind Mode.
-- **Share tracked quests:** shares one quest at a time and shows each
-  member's answer. Click it again to stop.
-- The minimap menu has shortcuts to your modules' windows.
-
-## Speak!
-- The pinned window has an options cog with text alignment and a Close
-  button.
-- Long links no longer get cut off, and the cursor is in the typing box as
-  soon as the Board opens.
+- **Minimap buttons** (Interface Tweaks): gathers your other addons' minimap
+  buttons in the Quick Menu. Pick all of them or only some.
+- **Interface Tweaks** are now the same for every profile and character, on
+  a wrench button next to the gear. The bars' art and the XP bar's width
+  follow your Edit Mode layout. Your current tweaks carry over.
+- The profile window has separate **Modules** and **Addons** tabs.
+- **Quick Menu:** SetGo! and Blizzard's windows are a row of icons at the top.
+- **Quest filter:** a new Both choice.
+- Explanations are an "i" at the end of their row; hover over it to read.
 
 ## Fetch!
-- The keyring sits in the bag bar like a button, and right click only
-  toggles the bar.
+- **Wheel:** a new Flyout style in Edit Mode. The flyout opens around the
+  mouse. Hold the key, point at a slot and let go to use it.
+- Your Fetch! buttons are kept with each profile's action bars.
+- Mounts work on the buttons.
+- Picking up or dropping a potion no longer drinks it.
+
+## Speak!
+- **Chat text size:** one size for every chat window.
+
+## BlessYou!
+- The macro picks the buff when you press it, the player under your mouse
+  first.
 
 Full changelog: https://github.com/CamaradaArmada/SetGo/blob/main/CHANGELOG.md

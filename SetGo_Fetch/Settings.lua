@@ -171,8 +171,78 @@ local function SetLayoutData(name, data)
 	end
 end
 
+-- The buttons' contents, for SetGo! to keep with a profile's bar slots
+-- (per character, per profile and talent group; Skills.lua in SetGo!).
+-- Flat: [button * 10] = the button, [button * 10 + slot] = flyout slot;
+-- each "spell:<id>", "item:<id>" or "macro:<name>". Empty ones are left out.
+
+local function EncodeAction(a)
+	if not a then
+		return nil
+	end
+	if a.type == "macro" then
+		return "macro:" .. a.name
+	end
+	return a.type .. ":" .. a.id
+end
+
+local function DecodeAction(s)
+	if type(s) ~= "string" then
+		return nil
+	end
+	-- not "x and s:match()": an "and" keeps only the first value
+	local kind, value = s:match("^(%a+):(.+)$")
+	if kind == "macro" then
+		return ns.Normalize({ type = "macro", name = value })
+	elseif kind then
+		return ns.Normalize({ type = kind, id = tonumber(value) })
+	end
+end
+
+local function GetContents()
+	if not (ns.db and ns.db.buttons) then
+		return nil
+	end
+	local out = {}
+	for i = 1, ns.MAX_BUTTONS do
+		local entry = ns.db.buttons[i]
+		out[i * 10] = EncodeAction(entry.action)
+		for f = 1, ns.MAX_FLY do
+			out[i * 10 + f] = EncodeAction(entry.fly[f])
+		end
+	end
+	return out
+end
+
+-- puts data on the buttons (a key missing empties its slot); out of combat.
+-- Returns how many slots changed.
+local function SetContents(data)
+	if InCombatLockdown() or not (ns.db and ns.db.buttons) or type(data) ~= "table" then
+		return 0
+	end
+	local changed = 0
+	local function Put(t, k, want)
+		if EncodeAction(t[k]) ~= want then
+			t[k] = DecodeAction(want)
+			changed = changed + 1
+		end
+	end
+	for i = 1, ns.MAX_BUTTONS do
+		local entry = ns.db.buttons[i]
+		Put(entry, "action", data[i * 10])
+		for f = 1, ns.MAX_FLY do
+			Put(entry.fly, f, data[i * 10 + f])
+		end
+	end
+	-- the bar is there only with the module on
+	if changed > 0 and ns.bar and ns.LoadActions then
+		ns.LoadActions()
+	end
+	return changed
+end
+
 SetGo.RegisterModule({ key = "fetch", title = L.ADDON, items = Items, CopyLayout = CopyLayout, DeleteLayout = DeleteLayout,
-	GetLayoutData = GetLayoutData, SetLayoutData = SetLayoutData,
+	GetLayoutData = GetLayoutData, SetLayoutData = SetLayoutData, GetContents = GetContents, SetContents = SetContents,
 	-- its tips in SetGo!, once, the first time it is on: at the first
 	-- button, then at a flyout once one opens
 	tour = {

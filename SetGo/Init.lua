@@ -71,12 +71,6 @@ local function AutoProfile()
 		if not ns.CreateProfile(opts) then
 			return
 		end
-		-- the tweaks kept without a profile go with it
-		local p = ns.ProfileOf(name)
-		local key = p and (p.id or name)
-		if key and type(ns.db.tweaks) == "table" and ns.db.tweaks.none and not ns.db.tweaks[key] then
-			ns.db.tweaks[key] = ns.db.tweaks.none
-		end
 		ns.charDB.tourPending = true
 		C_Timer.After(3, function()
 			ns.Try(ns.TourAfterFirst)

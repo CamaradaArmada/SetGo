@@ -8,7 +8,26 @@ local ATTRIBUTES = {
 	"spell", "spell1", "*spell1",
 	"item", "item1", "*item1",
 	"macro", "macro1", "*macro1",
+	"macrotext", "macrotext1", "*macrotext1",
 }
+
+-- A mount's summon spell isn't cast by its ID from a button: it goes by
+-- name, as "/cast" in a macro does. nil for any other spell.
+local function MountCast(spellID)
+	local MJ = C_MountJournal
+	if not (MJ and MJ.GetMountFromSpell) then
+		return nil
+	end
+	local mountID = Try(MJ.GetMountFromSpell, spellID)
+	if IsSecret(mountID) or type(mountID) ~= "number" then
+		return nil
+	end
+	local name = Try(C_Spell.GetSpellName, spellID)
+	if IsSecret(name) or type(name) ~= "string" or name == "" then
+		return nil
+	end
+	return "/cast " .. name
+end
 
 local function Region(btn, key, suffix)
 	local region = btn[key]
@@ -112,11 +131,21 @@ function ns.ApplyAttributes(btn)
 		else
 			btn:SetAttribute("useOnKeyDown", nil)
 		end
+	else
+		-- the game's setting again (a click may have waited for the release)
+		btn:SetAttribute("useOnKeyDown", nil)
 	end
-	local a = btn.fpAction
+	-- fpRedirect: a wheel slot chosen with the mouse, for this one click
+	local a = btn.fpRedirect or btn.fpAction
 	-- fpSuppress: a drop is being handled by this very click, so the click
 	-- must not fire; the attributes come back in PostClick.
 	if not a or btn.fpDisabled or btn.fpSuppress then
+		return
+	end
+	local mount = a.type == "spell" and MountCast(a.id)
+	if mount then
+		btn:SetAttribute("*type1", "macro")
+		btn:SetAttribute("*macrotext1", mount)
 		return
 	end
 	btn:SetAttribute("*type1", a.type)

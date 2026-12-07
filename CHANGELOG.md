@@ -1,5 +1,83 @@
 # Changelog
 
+## 1.5.0
+
+SetGo! (build 86)
+- Interface Tweaks are the account's: one set for every profile and
+  character (SetGoDB.tweakAll), no longer one per profile. Two of them go
+  with the Edit Mode layout in use instead (SetGoDB.tweakLayouts): which
+  bars have art, and the XP bar's width. A layout without its own reads the
+  template and gets its own copy the first time one changes. Migrated once
+  from SetGoDB.tweaks: the profile in use gives both. A deleted profile no
+  longer takes tweaks with it, and a new profile no longer copies them.
+- Interface Tweaks moved out of the profile window onto a wrench button left
+  of the gear, with Blizzard's "New" beside it while a new tweak is unseen.
+  Its page draws each part in a bronze-edged box (UI.lua's Boxes, shared
+  with the settings page).
+- Profile window tabs: Layout, Modules and Addons (the other addons). Modules
+  hides when SetGo!'s settings switch all modules off, Addons when there are
+  no other addons. The first profile guide has a step for the new tab.
+- Interface Tweaks, Minimap buttons (new, MinimapButtons.lua): gathers the
+  other addons' minimap buttons in the Quick Menu, under its shortcuts. None,
+  All, or one box per button; what isn't kept on the minimap is gathered, so
+  buttons from addons added later are gathered too. LibDBIcon buttons are
+  hidden on the minimap and drawn again from their data object; other
+  buttons are moved and put back when let go. Blizzard's buttons and
+  SetGo!'s own are never taken. Out of combat only.
+- Quick Menu: SetGo!, Cooldown Manager, Quick Keybind Mode and Click Casting
+  are a row of icons at the top (atlases, else icons), names in the
+  tooltips. Blizzard's windows are only loaded when clicked.
+- Quest filter: a Both choice (completed and not), which keeps the zone.
+- Notes on the pages are an "i" at the end of their row, shown with the
+  mouse over it; the "i" button shows its text on mouse over too.
+- Skills: modules with slots of their own (GetContents / SetContents in
+  SetGo.RegisterModule) are kept with a profile's bars, per character,
+  profile and talent group (mods[module key]), counted in the bars' diff and
+  put back with them. A module not loaded keeps what it had. Modules call
+  SetGo.ModuleContentsChanged when their slots change.
+- Applying a profile: a module option marked `.reload` counts as a change
+  that reloads, and the module doesn't ask for its own reload then
+  (ns.applyingModules).
+- New marks: qshare, qshared and board (1.3.0) are no longer marked new.
+- Changelog tab: 1.5.0.
+
+Fetch! (build 7)
+- Flyout style (Edit Mode): Line or Wheel, kept per layout and in profiles.
+  The wheel opens around the mouse; the button's action is a bigger slot in
+  the middle (fly.center; a drop on it changes the button) and the filled
+  slots go above it in a half moon. Opened with a held key, the mouse picks:
+  pointing at a slot lights its ring and letting go of the key uses it
+  (through the main button, for that one click). A right click, or an action
+  on the cursor, opens the line instead. Round slots: the gamepad's ring
+  atlases and a round mask, tunable by hand (SetGoFetchNS.wheelArt).
+- The buttons' contents are kept with SetGo!'s profiles (GetContents /
+  SetContents, flat: button * 10 and button * 10 + slot).
+- Mounts: a mount dragged from the journal is kept as its summon spell and
+  cast by name through a macro, since the spell ID doesn't cast from a
+  button.
+- Fix: a mouse press that may become a drag (bars unlocked, or the pick up
+  key held) acts on release, and a drop holds off the click that follows, so
+  picking up or dropping a potion no longer drinks it.
+
+BlessYou! (build 2)
+- The macro has a hidden button of its own (SetGoBlessMacro) that picks the
+  buff at the click, out of combat: the player under the mouse first, then
+  every buff of yours whatever its reminder mode; nothing dismissed, no
+  stones or flasks. In combat it casts what was picked last. It acts on the
+  release only, so "cast on key down" can't fire it twice. "Show reminders
+  for" is the button's only: the macro buffs anyone.
+- Short buff names ("Blessing of Kings" as "BoK").
+
+Speak! (build 44)
+- Chat text size: one size for every chat window's messages, or Each window
+  (Blizzard's own). Set on the windows only, not in Blizzard's chat
+  settings. Changing it asks for a reload; a profile reloads by itself.
+
+Hide!, Look!: only the version.
+
+Tests: the form's tabs (Layout, Modules, Addons) and MinimapButtons.lua in
+the load list.
+
 ## 1.4.0
 
 SetGo! (build 85)
