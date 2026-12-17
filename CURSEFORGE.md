@@ -1,28 +1,23 @@
-# SetGo! 1.5.0
+# SetGo! 1.6.0
 
 ## SetGo!
-- **Minimap buttons** (Interface Tweaks): gathers your other addons' minimap
-  buttons in the Quick Menu. Pick all of them or only some.
-- **Interface Tweaks** are now the same for every profile and character, on
-  a wrench button next to the gear. The bars' art and the XP bar's width
-  follow your Edit Mode layout. Your current tweaks carry over.
-- The profile window has separate **Modules** and **Addons** tabs.
-- **Quick Menu:** SetGo! and Blizzard's windows are a row of icons at the top.
-- **Quest filter:** a new Both choice.
-- Explanations are an "i" at the end of their row; hover over it to read.
-
-## Fetch!
-- **Wheel:** a new Flyout style in Edit Mode. The flyout opens around the
-  mouse. Hold the key, point at a slot and let go to use it.
-- Your Fetch! buttons are kept with each profile's action bars.
-- Mounts work on the buttons.
-- Picking up or dropping a potion no longer drinks it.
-
-## Speak!
-- **Chat text size:** one size for every chat window.
+- **Micro Menu** (UI Tweaks): restyle the small bar with the Character,
+  Professions and other buttons. Simplified, Minimal Monochrome or Minimal
+  Colored, with Spacing and Fade Icons. Kept per Edit Mode layout.
+- UI Tweaks and Settings are buttons with their names, and a **Back**
+  button takes you where you were.
+- Applying a profile no longer freezes the game while it puts its keybinds on.
 
 ## BlessYou!
-- The macro picks the buff when you press it, the player under your mouse
-  first.
+- **Minimized reminders:** dismissed reminders go onto a small round button.
+  Click it to bring the first one back; Ctrl + drag to move it.
+- With nothing missing, the button and the macro refresh a buff on the
+  player under your mouse, your target or you.
+
+## Fetch!
+- Wheel: letting go of the key after using a slot no longer uses a second one.
+
+## Look!
+- The shoulder camera works with the game's motion sickness settings on.
 
 Full changelog: https://github.com/CamaradaArmada/SetGo/blob/main/CHANGELOG.md

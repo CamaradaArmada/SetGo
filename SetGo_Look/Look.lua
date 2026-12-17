@@ -448,6 +448,11 @@ local function Engage()
 		-- the game shows its experimental feature warning; close it by hand
 		-- (its Disable button resets the camera settings)
 		Save("test_cameraOverShoulder", SHOULDER)
+		-- the motion sickness settings undo the shoulder camera (Keep
+		-- Character Centered, Reduce Camera Motion): off while active, put
+		-- back after, as the rest. Skipped where the game doesn't have them.
+		Save("CameraKeepCharacterCentered", "0")
+		Save("CameraReduceUnexpectedMovement", "0")
 	end
 	SetOverrides(true)
 end

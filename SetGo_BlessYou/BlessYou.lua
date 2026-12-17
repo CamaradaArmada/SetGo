@@ -66,6 +66,11 @@ local L = {
 	ON_CLASS = "On every %s",
 	BACK = "A buff back for %s",
 	NOTE_ACTIVE = "%s already active",
+	ERR_NOTHING = "BlessYou!: nothing to buff or refresh.",
+	ERR_DEAD = "BlessYou!: the target is dead.",
+	ERR_RANGE = "Out of range.",
+	MINI_TITLE = "Minimized reminders",
+	MINI_HINT = "Click: show the first one again. Ctrl + drag: move.",
 	NOTE_UNKNOWN = "%s not learned yet",
 	TIP_CLICKS = "Left click: cast   Right click: dismiss\nCtrl + drag: move",
 	OFF_IN_SETGO = "BlessYou! is switched off for this character. Switch it on in SetGo!, Modules.",
@@ -139,6 +144,11 @@ if GetLocale() == "ptBR" then
 	L.ON_CLASS = "Em todos: %s"
 	L.BACK = "De volta para %s"
 	L.NOTE_ACTIVE = "%s já está activa"
+	L.ERR_NOTHING = "BlessYou!: nada para lançar nem refrescar."
+	L.ERR_DEAD = "BlessYou!: o alvo está morto."
+	L.ERR_RANGE = "Fora de alcance."
+	L.MINI_TITLE = "Reminders minimizados"
+	L.MINI_HINT = "Clique: volta a mostrar o primeiro. Ctrl + arrastar: mover."
 	L.NOTE_UNKNOWN = "%s ainda não aprendida"
 	L.TIP_CLICKS = "Clique esquerdo: lançar   Clique direito: dispensar\nCtrl + arrastar: mudar de sítio"
 	L.OFF_IN_SETGO = "O BlessYou! está desligado nesta personagem. Liga-o no SetGo!, em Módulos."
@@ -964,6 +974,71 @@ local function MouseCand()
 	return c
 end
 
+-- Nothing missing: the macro refreshes a buff anyway, on the player under
+-- the mouse, else your target, else you. A paladin's blessing would wipe
+-- another paladin's, so: yours on them first, else (all someone else's)
+-- the first of their priority. Other buffs: your first one that fits them
+-- (the game refuses it if theirs is a higher rank). Returns the cast, or
+-- nil and why not (shown at the click).
+local function RefreshCand()
+	local u = "player"
+	for _, t in ipairs({ "mouseover", "target" }) do
+		if UnitExists(t) and UnitIsPlayer(t) and UnitCanAssist("player", t) then
+			u = t
+			break
+		end
+	end
+	if UnitIsDeadOrGhost(u) then
+		return nil, L.ERR_DEAD
+	end
+	local guid = Clean(UnitGUID(u))
+	local _, class = UnitClass(u)
+	class = Clean(class)
+	local level = tonumber(Clean(UnitLevel(u)))
+	local auras = Auras(u)
+	if not guid or not class or not auras or auras.__secret then
+		return nil, L.ERR_NOTHING
+	end
+	local spell, key
+	for _, buff in ipairs(MyBuffs()) do
+		if spell then
+			break
+		end
+		if On(buff) and buff.blessing then
+			local pick
+			for bkey, b in pairs(D.BLESSINGS) do
+				for id in pairs(D.AllIds(b)) do
+					if auras[id] and auras[id].mine and BestRank(b.ranks, level) then
+						pick = bkey
+					end
+				end
+			end
+			if not pick then
+				for _, bkey in ipairs(BlessingOrder(class, guid)) do
+					if D.BLESSINGS[bkey] and BestRank(D.BLESSINGS[bkey].ranks, level) then
+						pick = bkey
+						break
+					end
+				end
+			end
+			local r = pick and BestRank(D.BLESSINGS[pick].ranks, level)
+			spell, key = r and r[1], "BLESSING"
+		elseif On(buff) and not buff.stance and buff.ranks
+			and (not buff.self or u == "player")
+			and not (buff.skip and buff.skip[class]) then
+			local r = BestRank(buff.ranks, level)
+			spell, key = r and r[1], buff.key
+		end
+	end
+	if not spell then
+		return nil, L.ERR_NOTHING
+	end
+	if not Reachable(u, spell) then
+		return nil, _G.ERR_OUT_OF_RANGE or L.ERR_RANGE
+	end
+	return { unit = u, name = Clean(UnitName(u)), spell = spell, keys = { DKey(guid, key) }, refresh = true }
+end
+
 --------------------------------------------------------------------------------
 -- The button
 --------------------------------------------------------------------------------
@@ -1159,7 +1234,8 @@ local function Hidden(why)
 	end
 end
 
-local RefreshGrid, OpenSettings
+local RefreshGrid, OpenSettings, RefreshMini
+local minimized = {} -- the reminders dismissed with the right click, in order
 
 local function Update()
 	if InCombatLockdown() then
@@ -1177,8 +1253,16 @@ local function Update()
 	Show(list[1], #list)
 	-- the macro: its own list (every buff, whatever the reminders say)
 	macroCand = MacroPick(Candidates(true))
+	if not macroCand then
+		-- nothing missing: the refresh the click would cast, for the icon
+		macroPass = true
+		local ok, c = pcall(RefreshCand)
+		macroPass = false
+		macroCand = ok and c or nil
+	end
 	SetMacro(mouseCand or macroCand)
 	RefreshGrid()
+	RefreshMini()
 end
 
 local function Dismiss()
@@ -1188,7 +1272,124 @@ local function Dismiss()
 	for _, k in ipairs(current.keys) do
 		dismissed[k] = true
 	end
+	-- kept on the small round button, to bring back later
+	minimized[#minimized + 1] = { keys = current.keys, spell = current.spell, item = current.item,
+		who = TargetText(current) }
 	Update()
+end
+
+-- The minimized reminders: a small round button, its own place (Ctrl +
+-- drag), with how many there are. A click brings back the first one. One
+-- leaves the list by itself once it's no longer needed (dismissed cleared).
+local mini
+local function MiniStillHidden(e)
+	for _, k in ipairs(e.keys) do
+		if dismissed[k] then
+			return true
+		end
+	end
+end
+
+local function MiniTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip_SetTitle(GameTooltip, L.MINI_TITLE)
+	for _, e in ipairs(minimized) do
+		local what = e.item and ItemName(e.item) or SpellName(e.spell) or "?"
+		GameTooltip:AddDoubleLine(what, e.who or "", 1, 1, 1, 0.7, 0.7, 0.7)
+	end
+	GameTooltip:AddLine(L.MINI_HINT, 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
+end
+
+local function BuildMini()
+	mini = CreateFrame("Button", "SetGoBlessMinimized", UIParent)
+	mini:SetSize(30, 30)
+	mini:SetFrameStrata("MEDIUM")
+	mini:SetMovable(true)
+	mini:SetClampedToScreen(true)
+	mini:RegisterForClicks("LeftButtonUp")
+	mini:RegisterForDrag("LeftButton")
+	local pos = db.miniPos
+	if type(pos) == "table" and pos[1] then
+		mini:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+	elseif btn then
+		-- the first time: right of the big button
+		mini:SetPoint("LEFT", btn, "RIGHT", 6, 0)
+	else
+		mini:SetPoint("CENTER", UIParent, "CENTER", 170, -180)
+	end
+	-- a round dark ground with the number in it, the minimap buttons' ring
+	mini.icon = mini:CreateTexture(nil, "BACKGROUND")
+	mini.icon:SetColorTexture(0, 0, 0, 0.6)
+	mini.icon:SetPoint("TOPLEFT", 4, -4)
+	mini.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+	local mask = mini:CreateMaskTexture()
+	mask:SetAllPoints(mini.icon)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("CircleMask") then
+		mask:SetAtlas("CircleMask")
+	else
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	end
+	mini.icon:AddMaskTexture(mask)
+	local ring = mini:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(52, 52)
+	ring:SetPoint("TOPLEFT", -1, 1)
+	local hl = mini:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	hl:SetBlendMode("ADD")
+	hl:SetAllPoints()
+	mini.count = mini:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	mini.count:SetPoint("CENTER", 0, 0)
+	mini.count:SetDrawLayer("OVERLAY", 7)
+
+	mini:SetScript("OnDragStart", function(self)
+		if IsControlKeyDown() then
+			self:StartMoving()
+		end
+	end)
+	mini:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, rel, x, y = self:GetPoint(1)
+		self:ClearAllPoints()
+		self:SetPoint(point, UIParent, rel, x, y)
+		db.miniPos = { point, rel, math.floor(x + 0.5), math.floor(y + 0.5) }
+	end)
+	mini:SetScript("OnClick", function(self)
+		-- the first one back
+		local e = table.remove(minimized, 1)
+		if e then
+			for _, k in ipairs(e.keys) do
+				dismissed[k] = nil
+			end
+		end
+		Update()
+		if GameTooltip:IsOwned(self) and self:IsShown() then
+			MiniTooltip(self)
+		end
+	end)
+	mini:SetScript("OnEnter", MiniTooltip)
+	mini:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+function RefreshMini()
+	for i = #minimized, 1, -1 do
+		if not MiniStillHidden(minimized[i]) then
+			table.remove(minimized, i)
+		end
+	end
+	local first = minimized[1]
+	if not first or not ON then
+		if mini then
+			mini:Hide()
+		end
+		return
+	end
+	if not mini then
+		BuildMini()
+	end
+	mini.count:SetText(#minimized)
+	mini:Show()
 end
 
 -- the party's members, for the right click menu
@@ -1866,6 +2067,22 @@ local function Build()
 			return
 		end
 		local c = MouseCand() or MacroPick(Candidates(true))
+		if not c then
+			-- nothing missing: a refresh, or why not, where the game
+			-- shows its own errors
+			local why
+			macroPass = true
+			local ok, r, w = pcall(RefreshCand)
+			macroPass = false
+			if ok then
+				c, why = r, w
+			else
+				geterrorhandler()(r)
+			end
+			if not c and why and UIErrorsFrame then
+				UIErrorsFrame:AddMessage(why, 1, 0.1, 0.1)
+			end
+		end
 		self.cand = c
 		SetCast(self, c)
 	end)

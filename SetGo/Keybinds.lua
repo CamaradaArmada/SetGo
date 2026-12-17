@@ -116,7 +116,8 @@ end
 
 -- How many keys differ between the game and a preset's keys. Keys for
 -- commands this client doesn't have (an addon that isn't installed) can't
--- match, so they don't count.
+-- match, so they don't count. Also returns what it read (the game's keys,
+-- its commands), so applying them doesn't read them all again.
 function ns.KeysDiff(keys)
 	if type(keys) ~= "table" then
 		return 0
@@ -135,7 +136,7 @@ function ns.KeysDiff(keys)
 			n = n + 1
 		end
 	end
-	return n
+	return n, current, commands
 end
 
 -- Saving a preset on a character without some addon: its keys stay in the
@@ -185,11 +186,14 @@ function ns.StoreKeys(p)
 end
 
 -- Replaces every binding with the preset's. Returns how many were skipped.
-function ns.ApplyKeys(keys)
+-- current, commands: the game's, just read (KeysDiff), else read here.
+function ns.ApplyKeys(keys, current, commands)
 	if type(keys) ~= "table" or InCombatLockdown() then
 		return 0
 	end
-	local current, commands = Current()
+	if not (current and commands) then
+		current, commands = Current()
+	end
 	for key, command in pairs(current) do
 		-- an addon's button keys stay unless the set says otherwise
 		if not IsClick(command) or keys[key] ~= nil then
@@ -207,11 +211,61 @@ function ns.ApplyKeys(keys)
 	ns.applyingKeys = true
 	SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1)
 	ns.applyingKeys = nil
-	baseline = Current()
+	-- the keys now: read again by the save's hook in the next frame (no
+	-- baseline: it becomes what it reads, nothing goes into a profile).
+	-- Without the hook, read now.
+	if ns.keysHooked then
+		baseline = nil
+	else
+		baseline = Current()
+	end
 	if skipped > 0 then
 		ns.Print(L.MSG_KEYS_SKIPPED:format(skipped))
 	end
 	return skipped
+end
+
+-- Applying a profile: its keys go on in the next frame, with the game's time
+-- limit to themselves (together with the rest of the profile, in one click,
+-- they ran past it and the game froze). In combat, once it ends. The last
+-- one asked for wins.
+local keysWait, keysPending
+local function KeysNow()
+	local keys = keysPending
+	keysPending = nil
+	if not keys then
+		return
+	end
+	if InCombatLockdown() then
+		keysPending = keys
+		keysWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
+	local n, current, commands = ns.KeysDiff(keys)
+	if n > 0 then
+		ns.ApplyKeys(keys, current, commands)
+		-- the cards showed the keys as they were a moment ago
+		if ns.Refresh then
+			ns.Refresh()
+		end
+	end
+end
+
+function ns.ApplyKeysLater(keys)
+	if type(keys) ~= "table" then
+		return
+	end
+	keysPending = ns.CopyKeys(keys)
+	if not keysWait then
+		keysWait = CreateFrame("Frame")
+		keysWait:SetScript("OnEvent", function(self)
+			self:UnregisterAllEvents()
+			ns.Try(KeysNow)
+		end)
+	end
+	C_Timer.After(0, function()
+		ns.Try(KeysNow)
+	end)
 end
 
 -- Key bindings saved: what changed goes into the set the profile in use

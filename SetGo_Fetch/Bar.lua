@@ -967,6 +967,14 @@ local function HandleHold(main, down)
 		if fly.wheel and fly:IsShown() then
 			local choice = fly.choice
 			TrackWheel(main, false)
+			-- a slot already used (keys 1 to 6, or a click): letting go
+			-- uses nothing, not even the slot under the mouse
+			if usedSlot then
+				if mode == "HOLD" then
+					ns.CloseFlyout(main)
+				end
+				return true
+			end
 			if type(choice) == "table" then
 				-- this very click uses the chosen slot instead of the button
 				-- (put back in PostClick)

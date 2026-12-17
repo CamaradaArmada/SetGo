@@ -613,13 +613,14 @@ function ns.ApplyProfile(name, force)
 		ns.RestoreSkills(p)
 		ns.QueueSkills(p)
 	end
-	-- its keys, or the shared ones (none kept yet: the game's become them)
+	-- its keys, or the shared ones (none kept yet: the game's become them).
+	-- Put on in the next frame (Keybinds.lua): reading and writing every
+	-- binding is slow, and with the rest of this it ran past the game's
+	-- time limit.
 	do
 		local holder = ns.KeysHolder(p)
 		if holder.keys then
-			if ns.KeysDiff(holder.keys) > 0 then
-				ns.ApplyKeys(holder.keys)
-			end
+			ns.ApplyKeysLater(holder.keys)
 		else
 			ns.StoreKeys(holder)
 		end

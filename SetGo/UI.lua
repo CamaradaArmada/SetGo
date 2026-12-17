@@ -69,6 +69,21 @@ ns.ui = U
 
 local UpdateChrome -- forward
 
+-- The pages outside the profiles and modules: UI Tweaks, the settings, the
+-- backups. They show a back button, to where the player was when the first
+-- of them opened.
+local sideFrom
+local function OnSide()
+	return state.mode == "settings"
+		or (state.mode == "pages" and state.group == "setgo" and (state.index == 2 or state.index == 3))
+end
+local function RememberSide()
+	if not OnSide() then
+		sideFrom = { mode = state.mode, group = state.group, index = state.index,
+			edit = ns.creating and ns.creating.edit }
+	end
+end
+
 
 --------------------------------------------------------------------------------
 -- Popups (Blizzard's own StaticPopup dialogs)
@@ -203,15 +218,15 @@ local function CreateBook()
 	book.home = CreateFrame("Frame", nil, book)
 	book.home:Hide()
 
-	-- the gear: SetGo!'s page, the modules' pages, the backups
-	book.gear = CreateFrame("Button", nil, book)
-	book.gear:SetSize(26, 26)
+	-- the settings: SetGo!'s page, the modules' pages, the backups. A
+	-- button with its name, as Blizzard's panels have them
+	local function TextButton(text)
+		local b = W.Button(book, 80, text, nil, 22)
+		b:SetWidth(math.max(70, (b:GetFontString() and b:GetFontString():GetStringWidth() or 50) + 26))
+		return b
+	end
+	book.gear = TextButton(ns.G("SETTINGS", "Settings"))
 	book.gear:SetPoint("RIGHT", book, "TOPRIGHT", -14, -40)
-	book.gear.icon = book.gear:CreateTexture(nil, "ARTWORK")
-	book.gear.icon:SetAllPoints()
-	book.gear.icon:SetTexture(ns.ICON)
-	book.gear.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	book.gear:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	book.gear:SetScript("OnClick", function(self)
 		ns.GearMenu(self)
 	end)
@@ -225,16 +240,10 @@ local function CreateBook()
 		book.gear.newLabel = label
 	end
 
-	-- Interface Tweaks (Tweaks.lua), left of the gear: the account's, for
+	-- UI Tweaks (Tweaks.lua), left of the settings: the account's, for
 	-- every profile, so out of the profiles' form
-	book.tweaks = CreateFrame("Button", nil, book)
-	book.tweaks:SetSize(26, 26)
-	book.tweaks:SetPoint("RIGHT", book.gear, "LEFT", -8, 0)
-	book.tweaks.icon = book.tweaks:CreateTexture(nil, "ARTWORK")
-	book.tweaks.icon:SetAllPoints()
-	book.tweaks.icon:SetTexture(ns.TWEAKS_ICON)
-	book.tweaks.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	book.tweaks:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	book.tweaks = TextButton(L.TWEAKS_TITLE)
+	book.tweaks:SetPoint("RIGHT", book.gear, "LEFT", -6, 0)
 	book.tweaks:SetScript("OnClick", function()
 		ns.TweaksPage()
 	end)
@@ -1055,6 +1064,7 @@ local function CreateNav()
 	card.when = W.Text(card, W.FONT_SMALL, SLOT_W - 20, "", 0.8)
 	card.when:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
 	card:SetScript("OnClick", function()
+		RememberSide()
 		ns.LeaveForm(function()
 			ns.Select("setgo", 3)
 		end)
@@ -1075,6 +1085,7 @@ end
 
 -- The wrench: the Interface Tweaks page, on the right; its new ones seen
 function ns.TweaksPage()
+	RememberSide()
 	ns.LeaveForm(function()
 		ns.Select("setgo", 2)
 		for key, where in pairs(ns.NEW_FEATURES or {}) do
@@ -1089,8 +1100,24 @@ function ns.TweaksPage()
 	end)
 end
 
+-- The back button (UI Tweaks, settings, backups): the page they were opened
+-- from (a profile's form that wasn't saved yet: the profiles)
+function ns.SideBack()
+	local from = sideFrom
+	sideFrom = nil
+	if from and from.mode == "pages" and from.group
+		and not (from.group == "setgo" and (from.index == 2 or from.index == 3)) then
+		ns.Select(from.group, from.index)
+	elseif from and from.mode == "newpreset" and from.edit and ns.ProfileOf(from.edit) then
+		ns.OpenForm(from.edit)
+	else
+		ns.GoHome()
+	end
+end
+
 -- The gear: SetGo!'s settings page (Settings.lua), on the right
 function ns.GearMenu()
+	RememberSide()
 	ns.LeaveForm(function()
 		ns.Select("settings")
 		ns.SeeNew("settings")
@@ -1193,6 +1220,16 @@ local function CreatePages()
 		ns.DefaultsMenu(self)
 	end)
 	W.TipScripts(rp.defaults, L.DEFAULTS_BUTTON, L.DEFAULTS_BUTTON_DESC)
+	-- UI Tweaks, settings or backups open: back, a red button with an arrow,
+	-- left of UI Tweaks' button (placed in UpdateChrome). On the book: the
+	-- settings page isn't on this one.
+	rp.back = IconBox(book or rp, { "common-icon-backarrow", "common-icon-arrow-left", "NPE_ArrowLeft" }, "<",
+		function()
+			ns.SideBack()
+		end)
+	rp.back.icon:SetSize(13, 13)
+	W.TipScripts(rp.back, ns.G("BACK", "Back"))
+	rp.back:Hide()
 	rp.prev = W.PageArrow(rp, "Prev", function()
 		ns.ShowIndex(state.index - 1)
 	end)
@@ -1235,7 +1272,8 @@ local function CreatePages()
 	-- mode: nil (a plain page) or "paged" (the page arrows)
 	-- head: { icon, name, desc } shows the header in place of the title
 	function rp:Place(mode, head)
-		local left, top, right, bottom = PAD, PAD_TOP, PAD, 76
+		-- the room under the page: the bottom buttons', only when one shows
+		local left, top, right, bottom = PAD, PAD_TOP, PAD, self.bottomRoom or 76
 		self.title:ClearAllPoints()
 		self.title:SetPoint("TOPLEFT", left, -top)
 		self.title:SetShown(not head)
@@ -1441,6 +1479,22 @@ UpdateChrome = function()
 	rp.save:SetShown(saving)
 	rp.pending:SetShown(staging)
 	rp.discard:SetShown(staging)
+	-- UI Tweaks, settings, backups: the back button, left of UI Tweaks'
+	-- button (or of the gear's "New", when that sits there)
+	local onSide = OnSide()
+	rp.back:SetShown(onSide)
+	if onSide and book then
+		local gearNew = book.gear and book.gear.newLabel
+		local nextTo = (gearNew and gearNew:IsShown()) and gearNew or book.tweaks
+		rp.back:ClearAllPoints()
+		rp.back:SetPoint("RIGHT", nextTo, "LEFT", -6, 0)
+	end
+	-- no bottom buttons: the page goes down to the bottom
+	local room = (staging or saving) and 76 or 14
+	if rp.bottomRoom ~= room then
+		rp.bottomRoom = room
+		rightPage.scroll:SetPoint("BOTTOMRIGHT", -(PAD + 14), room)
+	end
 	-- Apply in the middle; on the right, Save (and Discard, when there's
 	-- something to discard)
 	rp.main:ClearAllPoints()

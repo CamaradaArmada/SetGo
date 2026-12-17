@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.6.0
+
+SetGo! (build 87)
+- Tweaks.lua split into Tweaks\Core.lua (shared: ns.TW, strings, store) and
+  one file per tweak: Sparkles, Bars, XP, Tracking, Bags, QuestFilter,
+  Tracker, Buffs, DamageMeter, MicroMenu, Page.
+- UI Tweaks, Micro Menu (new, Tweaks\MicroMenu.lua): Default, Simplified
+  (no frame or background), Minimal Monochrome and Minimal Colored (the
+  gamepad menu's icons instead of the buttons' art), Spacing and Fade
+  Icons. Kept per Edit Mode layout.
+- Applying a profile: its keybinds go on in the next frame
+  (ns.ApplyKeysLater), after combat if in it; the last one asked for wins.
+  KeysDiff returns what it read so ApplyKeys doesn't read it again. Fixes the
+  game freezing past its time limit.
+- The window: UI Tweaks and Settings are text buttons; a Back button on UI
+  Tweaks, settings and backups returns to the page they were opened from.
+  The page goes down to the bottom when there are no bottom buttons.
+- NEW_FEATURES: dmreset no longer new.
+
+BlessYou! (build 3)
+- Minimized reminders: a right-click dismiss goes onto a small round button
+  (SetGoBlessMinimized, Ctrl + drag, db.miniPos) with the count; a click
+  brings back the first one. One leaves the list once it's no longer
+  dismissed.
+- Refresh: with nothing missing, the button and the macro refresh a buff on
+  the mouseover, target or player (a paladin's own blessing on them first,
+  else their priority); errors (nothing to buff, dead, out of range) show in
+  UIErrorsFrame.
+
+Fetch! (build 8)
+- Wheel: letting go after a slot was used (keys 1 to 6 or a click) uses
+  nothing.
+
+Look! (build 6)
+- Shoulder camera: CameraKeepCharacterCentered and
+  CameraReduceUnexpectedMovement are off while active and put back after.
+
+Hide! (build 27), Speak! (build 44): version only.
+
 ## 1.5.0
 
 SetGo! (build 86)

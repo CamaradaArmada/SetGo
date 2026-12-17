@@ -8,6 +8,23 @@ local _, ns = ...
 
 ns.CHANGELOG = {
 	{
+		version = "1.6.0",
+		title = "SetGo! 1.6.0",
+		text = [[
+|cffffd100New features|r
+• Micro Menu: a new UI Tweak for the small bar with the Character, Professions and other buttons. Simplified hides the bar's frame and background; Minimal Monochrome and Minimal Colored show a simple icon on each button. Spacing and Fade Icons too. Kept for the Edit Mode layout in use.
+• BlessYou! minimized reminders: a reminder dismissed with the right click goes onto a small round button with how many there are. A click brings back the first one; Ctrl + drag moves it.
+• BlessYou! refresh: with nothing missing, the button and the macro refresh a buff on the player under the mouse, your target or you, and say why when they can't.
+
+|cffffd100Improvements|r
+• SetGo! window: UI Tweaks and Settings are buttons with their names, and a Back button takes you to where you were.
+
+|cffffd100Fixes|r
+• Applying a profile no longer freezes the game while it puts its keybinds on.
+• Fetch! Wheel: letting go of the key after using a slot no longer uses the slot under the mouse too.
+• Look!: the shoulder camera works with the game's motion sickness settings on.]],
+	},
+	{
 		version = "1.5.0",
 		title = "SetGo! 1.5.0",
 		text = [[
@@ -140,7 +157,6 @@ ns.CHANGELOG = {
 -- pointed at), "module" (a dot on a module's option, its newKey, and on the
 -- module's icon on the Addons tab, until its options are opened)
 ns.NEW_FEATURES = {
-	dmreset = "tweaks", -- Interface Tweaks: the damage meter's Reset Button (1.4.0)
 }
 
 -- new and not seen yet by this account
