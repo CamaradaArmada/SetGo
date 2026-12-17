@@ -221,6 +221,10 @@ ns.FormButton()
 check(old.scope.keys == "global" and old.keys and old.keys.W == "MOVEFORWARD", "saved: keys Global, its own kept")
 
 -- recording keys: into the shared set, only what changed
+-- (a profile's keys go on in the next frame, and the save's hook reads them
+-- in the one after: both pass before the player changes a key)
+RUN_TIMERS()
+RUN_TIMERS()
 SetGoDB.shared.keys.F1 = "OTHERCHAR" -- set by another character
 bound.Q = "JUMP"
 SaveBindings()
