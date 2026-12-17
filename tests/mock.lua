@@ -43,6 +43,7 @@ local function NewFrame(kind, name, parent)
 	f.GetName = function(self) return self._name end
 	f.GetStringHeight = function() return 14 end
 	f.GetStringWidth = function() return 40 end
+	f.GetFontString = function(self) self._fs = self._fs or NewFrame("Region", nil, self); return self._fs end
 	f.GetText = function(self) return self._text end
 	f.SetText = function(self, t) self._text = t end
 	f.GetNumChildren = function() return 0 end
