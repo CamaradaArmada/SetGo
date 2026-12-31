@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The modules (SetGo_Fetch, SetGo_Look, SetGo_Speak, SetGo_Hide) talk to the
+-- The modules (SetGo_Fetch, SetGo_Speak, SetGo_Hide, SetGo_BlessYou) talk to the
 -- core through this table: SetGo.RegisterModule, SetGo.Pseudo, SetGo.Print.
 SetGo = ns
 
@@ -138,6 +138,49 @@ local function MigrateV7(db)
 	end
 end
 
+-- Keybinds and bar slots are always the profile's own now. Where they came
+-- from the shared set (Global): the keys become a copy of it; the bars start
+-- as each character has them (InitDB drops what it kept from before that).
+local function MigrateV9(db)
+	local shared = type(db.shared) == "table" and db.shared or {}
+	for _, p in pairs(db.profiles) do
+		if type(p) == "table" then
+			p.scope = type(p.scope) == "table" and p.scope or {}
+			if p.scope.keys ~= "profile" then
+				p.keys = nil
+				if type(shared.keys) == "table" then
+					p.keys = {}
+					for key, command in pairs(shared.keys) do
+						p.keys[key] = command
+					end
+				end
+				p.keysBy, p.keysAt = shared.keysBy, shared.keysAt
+			end
+			if p.scope.bars ~= "profile" then
+				p.barsWereGlobal = true
+			end
+			p.scope.keys, p.scope.bars = "profile", "profile"
+		end
+	end
+end
+
+-- Look! (key "adventure") is gone: what profiles and the shared set had of it
+local function ForgetLook(t, depth)
+	if type(t) ~= "table" or depth > 4 then
+		return
+	end
+	for k, v in pairs(t) do
+		if v == "SETGO_LOOK" or (type(k) == "string" and k:find("^SETGO_ADV_")) then
+			t[k] = nil
+		elseif type(v) == "table" then
+			if k == "modules" then
+				v.adventure = nil
+			end
+			ForgetLook(v, depth + 1)
+		end
+	end
+end
+
 function ns.InitDB()
 	if type(SetGoDB) ~= "table" then
 		SetGoDB = {}
@@ -162,13 +205,36 @@ function ns.InitDB()
 	if (tonumber(db.version) or 0) < 7 then
 		MigrateV7(db)
 	end
-	db.version = 7
+	if (tonumber(db.version) or 0) < 8 then
+		ForgetLook(db.profiles, 1)
+		ForgetLook(db.shared, 1)
+		if type(db.modules) == "table" then
+			db.modules.adventure = nil
+		end
+	end
+	if (tonumber(db.version) or 0) < 9 then
+		MigrateV9(db)
+	end
+	db.version = 9
 	-- the shared set (Global): filled from the game the first time it is used
 	if type(db.shared) ~= "table" then
 		db.shared = {}
 	end
 	if type(SetGoCharDB.skills) ~= "table" then
 		SetGoCharDB.skills = {}
+	end
+	-- once per character: bars kept from before a profile was put on Global
+	-- are older than the ones in use (set aside, not lost)
+	if not SetGoCharDB.ownBars then
+		SetGoCharDB.ownBars = true
+		for _, p in pairs(db.profiles) do
+			local id = type(p) == "table" and p.barsWereGlobal and p.id
+			if id and SetGoCharDB.skills[id] then
+				SetGoCharDB.skillsOld = SetGoCharDB.skillsOld or {}
+				SetGoCharDB.skillsOld[id] = SetGoCharDB.skills[id]
+				SetGoCharDB.skills[id] = nil
+			end
+		end
 	end
 	SetGoCharDB.clearUndo, SetGoCharDB.modules = nil, nil
 	SetGoCharDB.optProfile, SetGoCharDB.ownModules = nil, nil
@@ -322,8 +388,8 @@ function ns.LiveValue(setting)
 	return Try(setting.GetValue, setting)
 end
 
--- A module can hold a CVar for a while and put it back later (Look!'s
--- soft targeting). Presets compare and save the value it goes back
+-- A module or the Quick Menu can hold a CVar for a while and put it back
+-- later. Presets compare and save the value it goes back
 -- to, not the module's own. Proxy settings that read a CVar say which.
 local ANY = (Enum and Enum.SoftTargetEnableFlags and Enum.SoftTargetEnableFlags.Any) or 3
 local GAMEPAD = (Enum and Enum.SoftTargetEnableFlags and Enum.SoftTargetEnableFlags.Gamepad) or 1
@@ -430,7 +496,7 @@ end
 -- with Change modules ticked): the module pages show and change them.
 local function ModuleDraft(var)
 	local md = ns.moduleDraft
-	return md and ns.moduleVars and ns.moduleVars[var] and md or nil
+	return md and ns.moduleVars and ns.moduleVars[var] and not ns.NotInProfiles(var) and md or nil
 end
 
 function ns.Get(setting)
@@ -705,7 +771,7 @@ function ns.DeleteLayout(name)
 		return false
 	end
 	Try(C_EditMode.OnLayoutDeleted, index)
-	for _, def in ipairs(ns.modules or {}) do
+	for _, def in ipairs(ns.LayoutHolders()) do
 		if def.DeleteLayout then
 			Try(def.DeleteLayout, name)
 		end

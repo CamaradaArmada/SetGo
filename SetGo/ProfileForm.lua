@@ -25,10 +25,9 @@ local U = ns.ui
 local form = {}
 ns.form = form
 
--- Layout (its layout, bars and frames, then the settings), Modules and
--- Addons (the other addons). Interface Tweaks are the account's now, on the
--- wrench next to the gear (UI.lua).
-local ALL_TABS = { "layout", "modules", "addons" }
+-- Layout (its layout, bars and frames, then the settings) and Addons (the
+-- other addons). The modules and the UI Tweaks are in Edit Mode.
+local ALL_TABS = { "layout", "addons" }
 -- the old tabs, now parts of these
 local TAB_OF = { settings = "layout", tweaks = "layout" }
 
@@ -38,12 +37,9 @@ local function HasOtherAddons()
 	return ns.AddonList and (#ns.AddonList() > 0 or #ns.AceAddons() > 0) or false
 end
 
--- the tabs there are: Modules unless SetGo!'s settings switched them all
--- off, Addons while there are other addons
+-- the tabs there are: Addons while there are other addons
 local function Has(tab)
-	if tab == "modules" then
-		return not (ns.db and ns.db.modulesOff)
-	elseif tab == "addons" then
+	if tab == "addons" then
 		return HasOtherAddons()
 	end
 	return true
@@ -574,15 +570,6 @@ function ns.FormCopyField(field, p, label)
 	ns.Refresh()
 end
 
--- Change modules: the same, for the modules and their options
-function ns.SetFormModules(on)
-	form.customModules = on and true or false
-	if form.customModules and not form.moduleSettings then
-		form.moduleSettings = ns.ModuleSnapshot()
-	end
-	ns.Refresh()
-end
-
 -- a profile's name
 local function NameOf(p)
 	for name, q in pairs(ns.db.profiles) do
@@ -610,19 +597,6 @@ local function CopyFrom(p, what)
 			form.ui = ns.UILive()
 		end
 		ns.Refresh()
-	elseif what == "modules" then
-		local modules = p and p.modules or ns.ModuleStates()
-		for key, on in pairs(modules or {}) do
-			if form.modules[key] ~= nil then
-				form.modules[key] = on
-			end
-		end
-		if p then
-			form.moduleSettings = Copy(p.moduleSettings) or form.moduleSettings
-		else
-			form.moduleSettings = ns.ModuleSnapshot()
-		end
-		ns.SetFormModules(true)
 	elseif what == "addons" then
 		if p then
 			form.aceProfiles = Copy(p.aceProfiles) or {}
@@ -1113,12 +1087,11 @@ end
 -- Copy from: as the game is now, or another profile (what the tab shows)
 -- Copy from (the header): everything a profile holds, from another
 -- profile or from the game as it is now: the layout, bars and frames, the
--- modules and other addons, the character settings, keybinds and bar
--- slots (as Global or its own, as the other has them). Asked first: it
+-- other addons, the character settings (as Global or its own, as the other
+-- has them), keybinds and bar slots. Asked first: it
 -- replaces all of this form; nothing is kept until saved.
 local function CopyAll(p)
 	CopyFrom(p, "layout")
-	CopyFrom(p, "modules")
 	CopyFrom(p, "addons")
 	local name = p and NameOf(p) or L.COPY_CURRENT
 	for _, field in ipairs({ "settings", "keys", "bars" }) do
@@ -1727,124 +1700,8 @@ local function RefreshLayoutBody()
 	end
 end
 
---------------------------------------------------------------------------------
--- The Modules tab: Change modules, then each module (one open at a time):
--- on or off, and its options (the profile's while the tab is open)
---------------------------------------------------------------------------------
-
-local function ModuleDef(key)
-	for _, def in ipairs(ns.modules or {}) do
-		if def.key == key then
-			return def
-		end
-	end
-end
-
--- A module's key on the form (a keybind row marked profileOnly): read from
--- and written into the keys the profile uses (Settings tab), its own or the
--- shared ones, until saved. The game gets it when the profile is applied.
-local function FormKeys(write)
-	if form.scope.keys == "profile" then
-		if write and not form.keys then
-			form.keys = ns.CopyKeys(ns.CurrentKeybinds())
-		end
-		return form.keys or ns.CurrentKeybinds()
-	end
-	if form.shared and form.shared.keys then
-		return form.shared.keys
-	end
-	local shared = ns.db.shared and ns.db.shared.keys
-	if write then
-		form.shared = form.shared or {}
-		form.shared.keys = shared and Copy(shared) or ns.CopyKeys(ns.CurrentKeybinds())
-		return form.shared.keys
-	end
-	return shared or ns.CurrentKeybinds()
-end
-
-local KeyStore = {}
-
--- its key (the first, as Blizzard's list shows one)
-function KeyStore.get(action)
-	local found
-	for key, command in pairs(FormKeys(false)) do
-		if command == action and (not found or key < found) then
-			found = key
-		end
-	end
-	return found
-end
-
--- key "": none
-function KeyStore.set(action, key)
-	local function Put()
-		local keys = FormKeys(true)
-		local before = key ~= "" and keys[key]
-		for k, command in pairs(keys) do
-			if command == action then
-				keys[k] = nil
-			end
-		end
-		if key ~= "" then
-			keys[key] = action
-		end
-		if before and before ~= action then
-			local name = GetBindingName and GetBindingName(before) or before
-			ns.Print(L.MSG_KEY_REPLACED:format(GetBindingText and GetBindingText(key) or key, name))
-		end
-		ns.Refresh()
-	end
-	-- the shared set, the first time on this form: every profile on Global
-	if form.scope.keys ~= "profile" and not (form.shared and form.shared.keys) then
-		U.Confirm(L.POPUP_COPY_GLOBAL, Put)
-		return
-	end
-	Put()
-end
-
--- a module's options for a profile: keybinds are left out (they change the
--- game at once), and so are rows only meant for the module's page (pageOnly).
--- A keybind marked profileOnly stays, into the profile's keys (KeyStore).
-local function ModuleItems(key)
-	local def = ModuleDef(key)
-	local ok, items = pcall(def and def.items or function() end)
-	local out = {}
-	for _, item in ipairs(ok and type(items) == "table" and items or {}) do
-		if item.kind == "keybind" then
-			if item.profileOnly then
-				local row = {}
-				for k, v in pairs(item) do
-					row[k] = v
-				end
-				row.store = KeyStore
-				row.tooltip = (item.tooltip and item.tooltip .. "\n\n" or "") .. L.FORM_KEY_NOTE
-				out[#out + 1] = row
-			end
-		elseif not item.pageOnly then
-			out[#out + 1] = item
-		end
-	end
-	return out
-end
-
--- A row of the Addons tab, the same for the modules and the other addons,
--- as the game's addon list: no box, a faint ground, the icon (round), the
--- name and a line under it, the box on the right; left of the box, the
--- arrow that opens what is under it (a module's options, an addon's
--- companions) and, for Ace3 addons, its profile
+-- a row of the Addons tab
 local ROW_TEXT_H = 40
--- Blizzard's blue dot for a new option (its newer atlas, else the
--- communities' one)
-local function NewDot(parent)
-	local dot = parent:CreateTexture(nil, "OVERLAY", nil, 7)
-	dot:SetSize(12, 12)
-	if not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("plunderstorm-new-dot-sm")
-		and dot:SetAtlas("plunderstorm-new-dot-sm") ~= false) then
-		dot:SetAtlas("communities-icon-notification")
-	end
-	return dot
-end
-
 local function ListRow(list, width)
 	local row = CreateFrame("Button", nil, list)
 	row:SetSize(width, ROW_TEXT_H)
@@ -1881,103 +1738,6 @@ local function ListRow(list, width)
 	row.info:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
 	Try(row.info.SetWordWrap, row.info, false)
 	return row
-end
-
-local function CreateModulesBody(parent, width)
-	local body = CreateFrame("Frame", nil, parent)
-	body:SetWidth(width)
-	np.modulesBody = body
-	local y = W.Header(body, 0, width, L.ADDON)
-	local custom = CreateFrame("Frame", nil, body)
-	custom:SetPoint("TOPLEFT", 0, -y)
-	custom:SetSize(width, ROW_H)
-	np.customModules = CustomRow(custom, L.FORM_CUSTOM_MODULES, L.FORM_CUSTOM_MODULES_DESC, ns.SetFormModules, L.INFO_MODULES)
-	y = y + ROW_H
-	local list = CreateFrame("Frame", nil, body)
-	list:SetPoint("TOPLEFT", 0, -y)
-	list:SetSize(width, 10)
-	np.moduleList, np.moduleListW, np.moduleTop = list, width, y
-
-	np.moduleRows = {}
-	for _, m in ipairs(ns.KNOWN_MODULES) do
-		if ns.AddonInstalled(m.addon) then
-			local row = ListRow(list, width)
-			row.key = m.key
-			row.icon:SetTexture(ns.ModuleIcon(m.addon))
-			-- the asterisk: switching a module on or off reloads the game
-			row.name:SetText(L[m.title] .. " *")
-			-- a line: what it is (the whole text in its tooltip)
-			row.info:SetText(L[(m.title or "") .. "_SHORT"] or L[m.desc] or "")
-			W.TipScripts(row.on, L[m.title], L.MODULE_SWITCH_DESC)
-			row.on:SetScript("OnClick", function(self)
-				ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
-				form.modules[m.key] = self:GetChecked() and true or false
-				ns.Refresh()
-			end)
-			W.TipScripts(row, L[m.title], L[m.desc])
-			-- its options, built once, under the row: the controls only (no
-			-- notes); none, nothing opens
-			local items = {}
-			for _, item in ipairs(ModuleItems(m.key)) do
-				if item.kind ~= "note" and item.kind ~= "title" then
-					items[#items + 1] = item
-				end
-			end
-			local hasControls = false
-			for _, item in ipairs(items) do
-				if item.kind ~= "header" then
-					hasControls = true
-				end
-			end
-			if hasControls then
-				local panel = CreateFrame("Frame", nil, list)
-				panel:SetWidth(width)
-				panel.refreshers = {}
-				-- item by item: Blizzard's blue dot on the corner of each new
-				-- option, and on the module's icon, until the options are opened
-				local h, newKeys = 8, {}
-				for _, item in ipairs(items) do
-					local at = h
-					h = U.RenderItems(panel, { item }, h, width - 8)
-					if item.newKey and ns.IsNew and ns.IsNew(item.newKey) then
-						NewDot(panel):SetPoint("CENTER", panel, "TOPLEFT", 0, -(at - 2))
-						newKeys[#newKeys + 1] = item.newKey
-					end
-				end
-				panel:SetHeight(h + 8)
-				panel:Hide()
-				row.panel = panel
-				if #newKeys > 0 then
-					row.newDot = NewDot(row)
-					row.newDot:SetPoint("CENTER", row.icon, "TOPRIGHT", -3, -3)
-				end
-				row:SetScript("OnClick", function()
-					np.openModule = np.openModule ~= m.key and m.key or nil
-					if np.openModule == m.key and #newKeys > 0 then
-						for _, key in ipairs(newKeys) do
-							ns.SeeNew(key)
-						end
-						if row.newDot then
-							row.newDot:Hide()
-						end
-					end
-					ns.Refresh()
-				end)
-			end
-			np.moduleRows[#np.moduleRows + 1] = row
-		end
-	end
-	if #np.moduleRows == 0 then
-		local note = W.Text(list, W.FONT_SMALL, width, L.NO_MODULES, 0.8)
-		note:SetPoint("TOPLEFT")
-	end
-	-- unticked: the modules can't be changed
-	np.moduleBlock = CreateFrame("Frame", nil, list)
-	np.moduleBlock:SetPoint("TOPLEFT", list, "TOPLEFT")
-	np.moduleBlock:SetSize(width, 10)
-	np.moduleBlock:EnableMouse(true)
-	np.moduleBlock:SetFrameLevel(list:GetFrameLevel() + 30)
-	W.TipScripts(np.moduleBlock, L.FORM_CUSTOM_MODULES, L.FORM_MODULES_OFF)
 end
 
 --------------------------------------------------------------------------------
@@ -2304,50 +2064,14 @@ local function RefreshAddonsBody()
 	return np.aceTop + h
 end
 
-local function RefreshModulesBody()
-	local on = form.customModules
-	np.customModules:SetChecked(on)
-	np.moduleBlock:SetShown(not on)
-	if not on then
-		np.openModule = nil
-	end
-	local y = 0
-	for _, row in ipairs(np.moduleRows) do
-		row:SetAlpha(on and 1 or 0.45)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", np.moduleList, "TOPLEFT", 0, -y)
-		row.on:SetChecked(form.modules[row.key] and true or false)
-		local open = row.panel ~= nil and np.openModule == row.key
-		row:SetOpen(open, row.panel ~= nil)
-		y = y + ROW_TEXT_H + 2
-		if open then
-			row.panel:ClearAllPoints()
-			row.panel:SetPoint("TOPLEFT", np.moduleList, "TOPLEFT", 4, -y)
-			row.panel:Show()
-			for _, refresh in ipairs(row.panel.refreshers) do
-				refresh()
-			end
-			y = y + row.panel:GetHeight() + CELL_GAP
-		elseif row.panel then
-			row.panel:Hide()
-		end
-	end
-	np.moduleBlock:SetHeight(math.max(y, 1))
-	np.moduleList:SetHeight(math.max(y, 10))
-	np.modulesBody:SetHeight(np.moduleTop + math.max(y, 10))
-	return np.moduleTop + math.max(y, 10)
-end
-
 --------------------------------------------------------------------------------
--- The Settings tab: character settings, keybinds and action bars. Each one
--- Global (the shared set; for the bars, the player's own arranging) or
--- Profile (its own), with Copy from under Profile.
+-- The settings, under the frames: the character settings, Global (the shared
+-- set) or Profile (its own), with Copy from under Profile. The keybinds and
+-- the bar slots are always the profile's own: nothing to choose.
 --------------------------------------------------------------------------------
 
 local FIELDS = {
 	{ key = "settings", title = "SCOPE_SETTINGS" },
-	{ key = "keys", title = "SCOPE_KEYS" },
-	{ key = "bars", title = "SCOPE_BARS" },
 }
 
 -- what the dropdown says: Global, or Profile (new, a copy, its own)
@@ -2505,11 +2229,9 @@ function ns.RefreshNewPreset()
 	local tab = not form.choosing and form.tab or nil
 	np.choiceBody:SetShown(form.choosing and true or false)
 	np.layoutScroll:SetShown(tab == "layout")
-	-- Modules and Addons share one scrolling list: one part shown at a time
-	np.addonsScroll:SetShown(tab == "modules" or tab == "addons")
-	-- the reload line belongs to those two tabs (set again below when open)
+	np.addonsScroll:SetShown(tab == "addons")
+	-- the reload line belongs to that tab (set again below when open)
 	np.addonsReload:Hide()
-	np.modulesBody:SetShown(tab == "modules")
 	np.addonsBody:SetShown(tab == "addons" and HasOtherAddons())
 	if form.choosing then
 		for _, c in ipairs(np.presetCards or {}) do
@@ -2524,12 +2246,6 @@ function ns.RefreshNewPreset()
 			end
 		end
 		return
-	elseif tab == "modules" then
-		local y = RefreshModulesBody()
-		np.addonsChild:SetHeight(y + 8)
-		-- a module switched on or off: the game reloads when applied
-		local modsChanged = form.customModules and not SameFlags(form.modules, (form.orig or {}).modules)
-		np.addonsReload:SetShown(modsChanged and true or false)
 	elseif tab == "addons" then
 		local y = 0
 		if HasOtherAddons() then
@@ -2556,7 +2272,7 @@ function ns.FormFrames()
 		layout = np.layoutDD, bars = np.bars and np.bars[1],
 		frames = np.elements and np.elements[1],
 		settings = np.fields and np.fields.settings and np.fields.settings.global,
-		modules = np.customModules, addons = np.customAddons,
+		addons = np.customAddons,
 	}
 end
 ns.FormTabs = Tabs
@@ -2599,9 +2315,7 @@ function ns.CreateProfileForm()
 	child:SetHeight((np.layoutH or 0) + 16 + (np.settingsH or 0) + 6)
 	scroll:Hide()
 
-	-- Modules and Addons: one list that scrolls, showing the modules on the
-	-- Modules tab and the other addons on the Addons tab; what opens pushes
-	-- the rest down
+	-- Addons: a list that scrolls
 	local ascroll = CreateFrame("ScrollFrame", nil, np, ScrollTemplate())
 	ascroll:SetPoint("TOPLEFT", U.PAD, -BODY_TOP)
 	ascroll:SetSize(listW, BODY_H - 18)
@@ -2613,8 +2327,6 @@ function ns.CreateProfileForm()
 	ascroll:SetScrollChild(achild)
 	ascroll:Hide()
 	np.addonsScroll, np.addonsChild = ascroll, achild
-	CreateModulesBody(achild, listW)
-	np.modulesBody:SetPoint("TOPLEFT", achild, "TOPLEFT", 0, 0)
 	CreateAddonsBody(achild, listW)
 	-- a choice marked * changed: it reloads the game when applied
 	np.addonsReload = W.Text(np, W.FONT_SMALL, width, L.RELOAD_LEGEND, 0.8)

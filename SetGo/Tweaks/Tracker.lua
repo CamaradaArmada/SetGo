@@ -91,6 +91,9 @@ local GLOW = { 0.35, 0.45, 1, 0.35 }
 local qsharedHooked = false
 local qsharedQueued = false
 local hookedBlocks = {}
+-- [title] = true: shared at the last check. A redraw writes the titles again,
+-- and the glow must not go out until the next check (it blinked)
+local sharedTitles = {}
 local TintBlock
 
 local function QuestModules()
@@ -178,11 +181,12 @@ local function HookBlock(block)
 	end
 	hookedBlocks[block] = true
 	if type(block.SetHeader) == "function" then
-		-- a new header: the block may now hold another quest; read again at
-		-- the next pass over the tracker
+		-- a new header: the block may now hold another quest. Its glow as
+		-- that title had it, until the next pass over the tracker
 		hooksecurefunc(block, "SetHeader", function(self)
 			self.sgQuestID = nil
-			ShowGlow(self, false)
+			local title = self.HeaderText and self.HeaderText:GetText()
+			ShowGlow(self, On(VAR_QSHARED) and title and sharedTitles[title] or false)
 		end)
 	end
 end
@@ -197,7 +201,12 @@ function TintBlock(block, key)
 	end
 	block.sgQuestID = id
 	HookBlock(block)
-	ShowGlow(block, On(VAR_QSHARED) and block:IsShown() and SharedWithGroup(id) or false)
+	local shared = On(VAR_QSHARED) and block:IsShown() and SharedWithGroup(id) or false
+	local title = text:GetText()
+	if title then
+		sharedTitles[title] = shared or nil
+	end
+	ShowGlow(block, shared)
 end
 
 local function TintAll()

@@ -5,7 +5,7 @@ local Try = ns.Try
 -- Minimap buttons (an Interface Tweak): the other addons' minimap buttons,
 -- gathered in the Quick Menu (Quick.lua), right under its row of shortcuts,
 -- with no label; the window grows to hold them.
---   Kept in the account's tweaks (Tweaks.lua, ns.TweaksStore):
+--   Kept with the Edit Mode layout's tweaks (Tweaks\Core.lua, ns.TweaksStore):
 --     SETGO_TWEAK_MMB: gathering on (None: off)
 --     SETGO_TWEAK_MMB_KEEP: { [id] = true } the ones left on the minimap.
 --   What isn't kept is gathered, so a button that shows up later is
@@ -16,7 +16,7 @@ local Try = ns.Try
 --   put back where they were when let go.
 --   Never: Blizzard's (calendar, mail, tracking, zoom, the expansion's,
 --   the addon compartment) and SetGo!'s own (it opens the Quick Menu).
---   Out of combat only.
+--   Gathered and let go out of combat only.
 --------------------------------------------------------------------------------
 
 local VAR_ON = "SETGO_TWEAK_MMB"
@@ -53,8 +53,8 @@ local function LDB()
 	return LibStub and LibStub("LibDataBroker-1.1", true)
 end
 
-local function Store()
-	return ns.TweaksStore and ns.TweaksStore() or {}
+local function Store(write)
+	return ns.TweaksStore and ns.TweaksStore(write) or {}
 end
 
 function mm.On()
@@ -341,6 +341,7 @@ end
 local function Fill()
 	local cols = math.max(1, math.floor(CW / CELL))
 	local n = 0
+	local placed = {}
 	for _, e in ipairs(mm.List()) do
 		if Gathered(e.id) then
 			local b
@@ -354,12 +355,17 @@ local function Fill()
 				end
 				b:SetParent(win.grid)
 			end
-			local col, row = n % cols, math.floor(n / cols)
-			b:ClearAllPoints()
-			b:SetPoint("CENTER", win.grid, "TOPLEFT", col * CELL + CELL / 2, -(row * CELL + CELL / 2))
-			b:Show()
 			n = n + 1
+			placed[n] = b
+			b:Show()
 		end
+	end
+	-- each row centred, as the shortcuts above
+	for i, b in ipairs(placed) do
+		local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+		local inRow = math.min(cols, n - row * cols)
+		b:ClearAllPoints()
+		b:SetPoint("CENTER", win.grid, "TOP", -1 + (col - (inRow - 1) / 2) * CELL, -(row * CELL + CELL / 2))
 	end
 	-- ours no longer gathered
 	for id, b in pairs(ours) do
@@ -404,21 +410,27 @@ function mm.Apply()
 end
 
 -- the Quick Menu opened: the section under its shortcuts, when anything is
--- gathered; the line and the options go down that much (SetSection)
+-- gathered and its plus is open; the options go down that much (SetSection)
 function mm.Show(quick)
-	if InCombatLockdown() or not mm.On() then
-		if win then
-			win:Hide()
-		end
+	-- in combat: the ones already here
+	local fighting = InCombatLockdown()
+	if fighting and not (win and win.count) then
 		Shrink(quick)
 		return
 	end
 	if not win then
 		Build()
 	end
-	if Fill() == 0 or not quick.SetSection then
+	if not mm.On() or (fighting and win.count or Fill()) == 0 then
 		win:Hide()
-		Shrink(quick)
+		-- none gathered: no plus
+		quick.SetSection(0)
+		return
+	end
+	-- away, until the plus is clicked
+	if not quick.SectionOpen() then
+		win:Hide()
+		quick.SetSection(0, true)
 		return
 	end
 	-- in the Quick Menu: its scale and strata, and hidden with it
@@ -430,7 +442,7 @@ function mm.Show(quick)
 	win:ClearAllPoints()
 	win:SetPoint("TOPLEFT", quick, "TOPLEFT", 0, -quick.sectionTop)
 	win:SetSize(FRAME_W, h)
-	quick.SetSection(h)
+	quick.SetSection(h, true)
 	win:Show()
 end
 
@@ -439,7 +451,7 @@ end
 --------------------------------------------------------------------------------
 
 function mm.Pick(what)
-	local s = Store()
+	local s = Store(true)
 	if what == "NONE" then
 		s[VAR_ON] = nil
 	elseif what == "ALL" then
@@ -450,7 +462,7 @@ function mm.Pick(what)
 end
 
 function mm.Toggle(id)
-	local s = Store()
+	local s = Store(true)
 	local list = mm.List()
 	if not mm.On() then
 		-- from None: only this one
@@ -484,6 +496,49 @@ function mm.IsGathered(id)
 	return Gathered(id)
 end
 
+-- the choices, in a menu: the UI Tweaks' dropdown and the menu of
+-- SetGo!'s minimap button. done: after each one
+function mm.Menu(root, done)
+	local function Done()
+		if InCombatLockdown() then
+			ns.Print(ns.L.MSG_COMBAT)
+		end
+		done()
+	end
+	root:CreateRadio(ns.TW.T.MMB_NONE, function()
+		return not mm.On()
+	end, function()
+		mm.Pick("NONE")
+		Done()
+	end)
+	root:CreateRadio(ns.TW.T.MMB_ALL, function()
+		if not mm.On() then
+			return false
+		end
+		for _, e in ipairs(mm.List()) do
+			if not mm.IsGathered(e.id) then
+				return false
+			end
+		end
+		return true
+	end, function()
+		mm.Pick("ALL")
+		Done()
+	end)
+	local list = mm.List()
+	if #list > 0 then
+		root:CreateDivider()
+	end
+	for _, e in ipairs(list) do
+		root:CreateCheckbox(tostring(e.label), function()
+			return mm.IsGathered(e.id)
+		end, function()
+			mm.Toggle(e.id)
+			Done()
+		end)
+	end
+end
+
 --------------------------------------------------------------------------------
 
 -- the Quick Menu opening (its frame is made the first time)
@@ -495,6 +550,8 @@ if ns.ToggleQuick then
 		end
 	end)
 end
+
+ns.ApplyMinimapButtons = mm.Apply
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")

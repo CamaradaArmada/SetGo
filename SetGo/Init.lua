@@ -15,29 +15,46 @@ SlashCmdList.SETGO = function(msg)
 	end
 end
 
--- Entry in Options > AddOns with a button that opens the window
+-- Options > AddOns: SetGo!'s settings (with a button that opens the window)
+-- and, under it, the backups (Settings.lua). Each page is made the first time
+-- it shows, when its size is known.
+local function OptionsPanel(create)
+	local panel = CreateFrame("Frame")
+	panel:Hide()
+	local made = false
+	panel:SetScript("OnShow", function(self)
+		if not made then
+			made = true
+			local room = tonumber(self:GetWidth()) or 0
+			create(self, room > 400 and math.min(room, 680) or 600)
+		end
+		ns.RefreshSettingsPage()
+	end)
+	return panel
+end
+
+local optionsCategory
+
+-- the game's Options at SetGo!'s page (the Quick Menu's button)
+function ns.OpenOptions()
+	if optionsCategory and Settings.OpenToCategory then
+		Settings.OpenToCategory(optionsCategory:GetID())
+	end
+end
+
 local function RegisterOptionsEntry()
 	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then
 		return
 	end
-	local panel = CreateFrame("Frame")
-	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	title:SetPoint("TOPLEFT", 16, -16)
-	title:SetText(L.ADDON)
-	local desc = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
-	desc:SetWidth(520)
-	desc:SetJustifyH("LEFT")
-	desc:SetText(L.PANEL_DESC)
-	local button = ns.Widgets.Button(panel, 200, L.OPEN, function()
-		if SettingsPanel and SettingsPanel:IsShown() then
-			HideUIPanel(SettingsPanel)
-		end
-		ns.Open(true)
-	end)
-	button:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -16)
-	local category = Settings.RegisterCanvasLayoutCategory(panel, L.ADDON)
+	local category = Settings.RegisterCanvasLayoutCategory(OptionsPanel(ns.CreateSettingsPage), L.ADDON)
+	if Settings.RegisterCanvasLayoutSubcategory then
+		Settings.RegisterCanvasLayoutSubcategory(category, OptionsPanel(ns.CreateBackupPage), L.BACKUP_TITLE)
+	end
 	Settings.RegisterAddOnCategory(category)
+	optionsCategory = category
+	if not Settings.RegisterCanvasLayoutSubcategory then
+		Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(OptionsPanel(ns.CreateBackupPage), L.ADDON .. " " .. L.BACKUP_TITLE))
+	end
 end
 
 -- Once per character (a new one, or every character after installing):

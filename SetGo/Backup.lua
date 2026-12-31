@@ -25,7 +25,7 @@ ns.BACKUP_PARTS = { "profiles", "options", "account", "layouts", "macros" }
 -- itself, the copy)
 local NOT_OPTIONS = {
 	profiles = true, order = true, shared = true, lastPreset = true, version = true,
-	backupCopy = true, backups = true, tourSeen = true, guideSeen = true, wizardSkipped = true,
+	backupCopy = true, backups = true, tourSeen = true, introSeen = true, guideSeen = true, wizardSkipped = true,
 }
 
 local function Copy(t)

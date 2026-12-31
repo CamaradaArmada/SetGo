@@ -9,7 +9,10 @@ local Try = ns.Try
 --     for what it points at; a tip on a button goes when it is clicked, the
 --     others have Next. The X stops the guide. It starts the first time
 --     SetGo! opens with no profile, and from Show the tour (SetGo!'s page).
---   After the first profile is applied: the minimap button's tip.
+--   The introduction: the minimap button, and once it is clicked, SetGo!'s
+--     icons on the Quick Menu, one at a time. Once for the account, when it
+--     has a profile, and from Show the tour. With the minimap button hidden,
+--     a window in the middle of the screen offers the options instead.
 --   A module's tips, once, the first time it is on (after the first
 --     profile). A module adds them when it registers:
 --       tour = { text = "...", frame = <frame> or function() return frame end,
@@ -294,6 +297,138 @@ local function ModuleTips()
 	return list
 end
 
+--------------------------------------------------------------------------------
+-- The introduction. What shows follows what is on screen: the Quick Menu
+-- closed, the minimap button's tip; open, the tip of the icon it is at. So
+-- closing the menu halfway only points at the button again.
+--------------------------------------------------------------------------------
+
+local INTRO = "SetGoIntro"
+local ICONS = {
+	{ key = "options", text = "TOUR_OPTIONS" },
+	{ key = "profiles", text = "TOUR_PROFILES" },
+	{ key = "modules", text = "TOUR_MODULES" },
+}
+local intro -- { i = icon, at = where the tip is, asked, onEnd, ticker }
+
+-- seen: it was finished or closed, so it doesn't come back on its own
+local function StopIntro(seen)
+	if not intro then
+		return
+	end
+	intro.ticker:Cancel()
+	intro = nil
+	HideSystem(INTRO)
+	StaticPopup_Hide("SETGO_TOUR_HIDDEN")
+	if seen then
+		ns.db.introSeen = true
+	end
+end
+
+StaticPopupDialogs.SETGO_TOUR_HIDDEN = {
+	text = "%s",
+	button1 = L.TOUR_HIDDEN_OPEN,
+	button2 = CLOSE,
+	-- it goes on once the button is there, or the Quick Menu opens
+	OnAccept = function()
+		if not InCombatLockdown() then
+			ns.OpenOptions()
+		end
+	end,
+	OnCancel = function(_, _, reason)
+		if reason == "clicked" then
+			StopIntro(true)
+		end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+local function IntroTick()
+	if not intro then
+		return
+	end
+	local icons = Shown(_G.SetGoQuickFrame) and ns.quickIcons
+	if icons then
+		StaticPopup_Hide("SETGO_TOUR_HIDDEN")
+		local list = {}
+		for _, step in ipairs(ICONS) do
+			if icons[step.key] then
+				list[#list + 1] = step
+			end
+		end
+		local step = list[intro.i]
+		if not step then
+			StopIntro(true)
+			return
+		end
+		if intro.at == step.key then
+			return
+		end
+		HideSystem(INTRO)
+		intro.at = step.key
+		ShowTip(icons[step.key], L[step.text], "top", {
+			system = INTRO,
+			step = intro.i, of = #list,
+			button = intro.i == #list and "gotit" or "next",
+			onDone = function()
+				if not intro then
+					return
+				end
+				if intro.i == #list then
+					local onEnd = intro.onEnd
+					StopIntro(true)
+					if onEnd then
+						onEnd()
+					end
+				else
+					intro.i = intro.i + 1
+					IntroTick()
+				end
+			end,
+		})
+		return
+	end
+	local button = _G.LibDBIcon10_SetGo
+	if Shown(button) then
+		if intro.at ~= "button" then
+			HideSystem(INTRO)
+			StaticPopup_Hide("SETGO_TOUR_HIDDEN")
+			intro.at = "button"
+			ShowTip(button, L.TOUR_QUICK, nil, {
+				system = INTRO,
+				button = "close",
+				onClose = function()
+					StopIntro(true)
+				end,
+			})
+		end
+		return
+	end
+	intro.at = nil
+	HideSystem(INTRO)
+	-- hidden: asked once; not while the whole interface is hidden (Alt+Z)
+	if not intro.asked and UIParent:IsVisible() then
+		intro.asked = true
+		StaticPopup_Show("SETGO_TOUR_HIDDEN", L.TOUR_HIDDEN:format(L.SETGO_MINIMAP))
+	end
+end
+
+-- false: it can't show now (combat, or the game's help tips are off)
+local function StartIntro(onEnd)
+	if intro then
+		return true
+	end
+	if not CanShow() or HelpTip.AreHelpTipsEnabled and Try(HelpTip.AreHelpTipsEnabled, HelpTip) == false then
+		return false
+	end
+	intro = { i = 1, onEnd = onEnd }
+	intro.ticker = C_Timer.NewTicker(0.3, IntroTick)
+	IntroTick()
+	return true
+end
+
 -- After the first profile (its reload, then Edit Mode closing, if it
 -- opens): the minimap button's tip, then the modules'
 function ns.TourAfterFirst()
@@ -313,21 +448,22 @@ function ns.TourAfterFirst()
 		return
 	end
 	ns.charDB.tourPending = nil
-	local list = { { text = L.TOUR_QUICK, frame = _G.LibDBIcon10_SetGo } }
-	for _, step in ipairs(ModuleTips()) do
-		list[#list + 1] = step
+	local function Modules()
+		Play(ModuleTips())
 	end
-	Play(list)
+	if ns.db.introSeen or not StartIntro(Modules) then
+		Modules()
+	end
 end
 
--- "See the tour" (SetGo!'s settings): the minimap button's tip, then every
+-- "Show the tour" (SetGo!'s settings): the introduction, then every
 -- module's that is on, seen before or not
 function ns.PlayTour()
 	if not CanShow() then
 		ns.Print(L.MSG_TOUR_NONE)
 		return
 	end
-	local list = { { text = L.TOUR_QUICK, frame = _G.LibDBIcon10_SetGo } }
+	local list = {}
 	for _, m in ipairs(ns.KNOWN_MODULES) do
 		local def = ModuleDef(m.key)
 		if def and def.tour and ns.ModuleOn(m.key) then
@@ -336,12 +472,25 @@ function ns.PlayTour()
 			end
 		end
 	end
-	Play(list)
+	StopQueue()
+	StopIntro()
+	if not StartIntro(function()
+		Play(list)
+	end) then
+		ns.Print(L.MSG_TOUR_NONE)
+	end
 end
 
 local function AfterLogin()
+	if intro then
+		return
+	end
 	if ns.charDB and ns.charDB.tourPending then
 		ns.TourAfterFirst()
+	elseif ns.db and not ns.db.introSeen and #ns.ProfileSlots() > 0 and StartIntro(function()
+		Play(ModuleTips())
+	end) then
+		return
 	elseif not playing then
 		Play(ModuleTips())
 	end
@@ -397,14 +546,9 @@ local STEPS = {
 	-- the settings: on the Layout tab, under the frames
 	{ text = "GUIDE_SETTINGS", kind = "info", point = "left", at = function() return OnTab("layout") end,
 		frame = function() return Form().settings end },
-	{ text = "GUIDE_TO_MODULES", kind = "click", point = "bottom", at = function() return OnTab("layout") end,
-		frame = function() return Form().next end,
-		done = function() return OnTab("modules") end },
-	{ text = "GUIDE_MODULES", kind = "info", point = "left", at = function() return OnTab("modules") end,
-		frame = function() return Form().modules end },
 	-- the other addons have their own tab now: Next again
 	{ text = "GUIDE_TO_ADDONS", kind = "click", point = "bottom", addons = true,
-		at = function() return OnTab("modules") end,
+		at = function() return OnTab("layout") end,
 		frame = function() return Form().next end,
 		done = function() return OnTab("addons") end },
 	{ text = "GUIDE_ADDONS", kind = "info", point = "left", addons = true,
@@ -534,5 +678,6 @@ events:SetScript("OnEvent", function(_, event)
 		-- combat: the tips go (the modules' come back on the next login)
 		StopQueue()
 		StopGuide()
+		StopIntro()
 	end
 end)

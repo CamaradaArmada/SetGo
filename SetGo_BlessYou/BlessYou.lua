@@ -1,9 +1,9 @@
 local ADDON, ns = ...
 local D = ns.D
+SetGoBlessNS = ns -- for SetGo_Dev
 
 local L = {
 	TITLE = "BlessYou!",
-	HOW = "One button shows the next buff to cast: yours first, then your group's, then a buff back for whoever buffed you. Left click casts it. Right click opens your party's buffs, to change them for as long as you're in that party. Shift + right click dismisses it until you enter an instance or reload, or until that buff is on that person and wears off again. Ctrl + drag moves it (it snaps to the middle of the screen).",
 	SEC_WHAT = "What to remind",
 	SELF = "Your own buffs",
 	SELF_DESC = "Buffs you keep on yourself, and your group buffs while you're missing them.",
@@ -18,39 +18,40 @@ local L = {
 	MODE_NEVER = "Never",
 	MODE_GROUP = "In a group",
 	MODE_ALWAYS = "Always",
-	STONE = "Weapon stones",
+	BUFFS = "Buffs",
+	BUFFS_DESC = "All your class's buffs: %s.",
+	STONE = "Weapon stones and oils",
 	FLASK = "Flasks",
 	MAIN_HAND = "Main hand",
 	OFF_HAND = "Off hand",
 	BLESSINGS = "Blessings",
 	AURA = "Aura",
 	AURA_DESC = "The aura put up when none is on.",
+	TRACKING = "Tracking",
+	TRACKING_DESC = "Reminds you while no tracking skill (Find Minerals, Find Herbs and the like) is on, with the last one you used. The macro only casts it when it is reminded here.",
+	TANK_DESC = "%s: only while your role in the group is tank, in the macro too.",
 	SEC_BLESS = "Blessing priority: %s",
 	BLESS_DESC = "Left to right: the first goes first. When it's already on someone (from another paladin) or you don't know it yet, the second goes, then the third. Blank: nothing.",
 	MELEE = "Melee",
 	CASTER = "Casters",
 	HYBRID = "Hybrids",
-	MENU_TITLE = "This party only",
-	MENU_BUTTON = "BlessYou! Menu",
-	MACRO_DRAG = "Drag to an action bar: a macro that casts the next buff you're missing, even one the button isn't reminding you of (not stones or flasks). It picks when you press it. With the mouse over a player, it casts the buff that player is missing.",
+	EDIT_BUTTON = "BlessYou!",
+	EDIT_MINI = "BlessYou! Minimized Reminders",
+	MACRO_DRAG = "Drag to an action bar: a macro that casts the next buff you're missing, even one the button isn't reminding you of (not stones, oils or flasks). It picks when you press it. With the mouse over a player, it casts the buff that player is missing.",
 	MACRO_FULL = "No free slot for an account macro. Delete one in /macro and try again.",
-	VIEW_DEFAULTS = "Defaults",
+	SEC_CLASSES = "Classes to buff",
+	CLASS_TIP = "Click: buff this class or not",
 	SCOPE = "Show reminders for",
 	SCOPE_DESC = "Whose missing buffs the button offers you. The macro buffs anyone.",
 	SCOPE_SELF = "Just me",
 	SCOPE_GROUP = "Me and my group",
 	SCOPE_ALL = "Everyone I can buff",
-	VIEW_PARTY = "Party",
 	CLASS_BUFF = "Buff",
 	MANAGER_DESC = "Opens BlessYou!'s settings in SetGo!.",
-	MENU_BUTTON_DESC = "A small window with your party and the buff each one gets. Right click a buff to change it, for as long as you're in that party.",
-	GRID_TIP = "Right click: change, for this party only",
 	GRID_SKIP = "No buff",
 	GRID_PRIO = "Blessing priority",
 	GRID_PRIO_TIP = "Click: pick the blessing for this place. Left to right: the first goes first; when it's already on someone (from another paladin) or you don't know it yet, the next one goes.",
 	EMPTY = "Nothing",
-	AUTO_GRID = "Open buff menu automatically",
-	AUTO_GRID_DESC = "Shows your party and the buff each one gets as soon as you join a party.",
 	SETTINGS = "Settings",
 	MENU_DEFAULT = "Default",
 	MENU_SKIP = "Don't buff",
@@ -69,11 +70,11 @@ local L = {
 	ERR_NOTHING = "BlessYou!: nothing to buff or refresh.",
 	ERR_DEAD = "BlessYou!: the target is dead.",
 	ERR_RANGE = "Out of range.",
-	MINI_TITLE = "Minimized reminders",
-	MINI_HINT = "Click: show the first one again. Ctrl + drag: move.",
+	MINI_TITLE = "BlessYou! Minimized Reminders",
+	MINI_HINT = "Click: show the first one again.",
 	NOTE_UNKNOWN = "%s not learned yet",
-	TIP_CLICKS = "Left click: cast   Right click: dismiss\nCtrl + drag: move",
-	OFF_IN_SETGO = "BlessYou! is switched off for this character. Switch it on in SetGo!, Modules.",
+	TIP_CLICKS = "Left click: cast   Right click: dismiss",
+	OFF_IN_SETGO = "BlessYou! is switched off. Switch it on in SetGo!'s Modules window or in the game's Options, AddOns, SetGo!.",
 	DEBUG_ON = "BlessYou! debug on: who buffs you, and why the button goes away, show here.",
 	DEBUG_OFF = "BlessYou! debug off.",
 	DEBUG_BUFFED = "%s buffed you with %s (%s, %d min, unit %s)",
@@ -82,7 +83,6 @@ local L = {
 	THANK_EMOTE = "thanks %s.",
 }
 if GetLocale() == "ptBR" then
-	L.HOW = "Um botão mostra o próximo buff a lançar: primeiro os teus, depois os do grupo, depois um buff de volta para quem te deu um. O clique esquerdo lança-o. O clique direito abre os buffs da tua party, para os mudares enquanto estiveres nessa party. Shift + clique direito dispensa-o até entrares numa instance ou fazeres reload, ou até esse buff estar nessa pessoa e voltar a acabar. Ctrl + arrastar muda-o de sítio (encaixa no centro do ecrã)."
 	L.SEC_WHAT = "O que lembrar"
 	L.SELF = "Os teus buffs"
 	L.SELF_DESC = "Os buffs que manténs em ti, e os teus buffs de grupo enquanto te faltam."
@@ -96,39 +96,38 @@ if GetLocale() == "ptBR" then
 	L.MODE_NEVER = "Nunca"
 	L.MODE_GROUP = "Em grupo"
 	L.MODE_ALWAYS = "Sempre"
-	L.STONE = "Pedras de arma"
+	L.BUFFS_DESC = "Todos os buffs da tua classe: %s."
+	L.STONE = "Pedras e óleos de arma"
 	L.FLASK = "Flasks"
 	L.MAIN_HAND = "Mão principal"
 	L.OFF_HAND = "Mão secundária"
 	L.BLESSINGS = "Blessings"
 	L.AURA = "Aura"
 	L.AURA_DESC = "A aura que é posta quando não há nenhuma ligada."
+	L.TRACKING = "Tracking"
+	L.TRACKING_DESC = "Lembra-te quando não tens nenhuma habilidade de tracking ligada (Find Minerals, Find Herbs e afins), com a última que usaste. A macro só a lança quando é lembrada aqui."
+	L.TANK_DESC = "%s: só quando a tua função no grupo é tank, também na macro."
 	L.SEC_BLESS = "Prioridade das blessings: %s"
 	L.BLESS_DESC = "Da esquerda para a direita: a primeira vai primeiro. Se já estiver na pessoa (de outro paladin) ou ainda não a souberes, vai a segunda, e depois a terceira. Em branco: nada."
 	L.MELEE = "Melee"
 	L.CASTER = "Casters"
 	L.HYBRID = "Híbridos"
-	L.MENU_TITLE = "Só nesta party"
-	L.MENU_BUTTON = "BlessYou! Menu"
-	L.MACRO_DRAG = "Arrasta para uma barra: uma macro que lança o próximo buff em falta, mesmo um que o botão não esteja a lembrar (sem pedras nem flasks). Escolhe quando a carregas. Com o rato em cima de um jogador, lança o buff que falta a esse jogador."
+	L.EDIT_MINI = "BlessYou! Lembretes Minimizados"
+	L.MACRO_DRAG = "Arrasta para uma barra: uma macro que lança o próximo buff em falta, mesmo um que o botão não esteja a lembrar (sem pedras, óleos nem flasks). Escolhe quando a carregas. Com o rato em cima de um jogador, lança o buff que falta a esse jogador."
 	L.MACRO_FULL = "Não há espaço para mais macros de conta. Apaga uma em /macro e tenta outra vez."
-	L.VIEW_DEFAULTS = "Por defeito"
+	L.SEC_CLASSES = "Classes a quem dar buffs"
+	L.CLASS_TIP = "Clique: dar ou não buffs a esta classe"
 	L.SCOPE = "Mostrar lembretes para"
 	L.SCOPE_DESC = "De quem são os buffs em falta que o botão te oferece. A macro dá buffs a qualquer um."
 	L.SCOPE_SELF = "Só para mim"
 	L.SCOPE_GROUP = "Para mim e o meu grupo"
 	L.SCOPE_ALL = "Todos os que posso buffar"
-	L.VIEW_PARTY = "Party"
 	L.CLASS_BUFF = "Dar buff"
 	L.MANAGER_DESC = "Abre as definições do BlessYou! no SetGo!."
-	L.MENU_BUTTON_DESC = "Uma janela pequena com a tua party e o buff que cada um recebe. Clique direito num buff para o mudar, enquanto estiveres nessa party."
-	L.GRID_TIP = "Clique direito: mudar, só para esta party"
 	L.GRID_SKIP = "Sem buff"
 	L.GRID_PRIO = "Prioridade das blessings"
 	L.GRID_PRIO_TIP = "Clique: escolhe a blessing deste lugar. Da esquerda para a direita: a primeira vai primeiro; se já estiver na pessoa (de outro paladin) ou ainda não a souberes, vai a seguinte."
 	L.EMPTY = "Nada"
-	L.AUTO_GRID = "Abrir o menu de buffs automaticamente"
-	L.AUTO_GRID_DESC = "Mostra a tua party e o buff que cada um recebe assim que entras numa party."
 	L.SETTINGS = "Definições"
 	L.MENU_DEFAULT = "Por defeito"
 	L.MENU_SKIP = "Não dar buffs"
@@ -147,11 +146,11 @@ if GetLocale() == "ptBR" then
 	L.ERR_NOTHING = "BlessYou!: nada para lançar nem refrescar."
 	L.ERR_DEAD = "BlessYou!: o alvo está morto."
 	L.ERR_RANGE = "Fora de alcance."
-	L.MINI_TITLE = "Reminders minimizados"
-	L.MINI_HINT = "Clique: volta a mostrar o primeiro. Ctrl + arrastar: mover."
+	L.MINI_TITLE = "BlessYou! Lembretes Minimizados"
+	L.MINI_HINT = "Clique: volta a mostrar o primeiro."
 	L.NOTE_UNKNOWN = "%s ainda não aprendida"
-	L.TIP_CLICKS = "Clique esquerdo: lançar   Clique direito: dispensar\nCtrl + arrastar: mudar de sítio"
-	L.OFF_IN_SETGO = "O BlessYou! está desligado nesta personagem. Liga-o no SetGo!, em Módulos."
+	L.TIP_CLICKS = "Clique esquerdo: lançar   Clique direito: dispensar"
+	L.OFF_IN_SETGO = "O BlessYou! está desligado. Liga-o na janela Módulos do SetGo! ou nas Opções do jogo, AddOns, SetGo!."
 	L.DEBUG_ON = "Debug do BlessYou! ligado: quem te dá buffs, e porque é que o botão desaparece, aparecem aqui."
 	L.DEBUG_OFF = "Debug do BlessYou! desligado."
 	L.DEBUG_BUFFED = "%s deu-te %s (%s, %d min, unidade %s)"
@@ -372,11 +371,18 @@ local function Has(auras, ids)
 	return best, bestAura
 end
 
--- when to remind, in seconds left: the page's slider, else 10% of the buff
+-- The page has one row for all the class's buffs (key BUFFS); only these
+-- have a row of their own
+local OWN_ROW = { STONE = true, FLASK = true, TRACKING = true }
+
+-- when to remind, in seconds left: the page's slider, else 10% of the buff.
+-- The slider is shared by long and short buffs: never more than half of one
 local function Remind(key, duration)
-	local m = key and db.remind and tonumber(db.remind[key])
+	local own = OWN_ROW[key]
+	local m = key and db.remind and tonumber(db.remind[own and key or "BUFFS"])
 	if m then
-		return m * 60
+		duration = tonumber(duration) or 0
+		return (own or duration <= 0) and m * 60 or math.min(m * 60, duration * 0.5)
 	end
 	return D.Threshold(duration)
 end
@@ -496,16 +502,60 @@ local function MyBuffs()
 	return D.BUFFS[class] or {}
 end
 
--- "NEVER", "GROUP" or "ALWAYS" (the old on/off ticks carry over)
-local function Mode(buff)
-	local m = db.mode and db.mode[buff.key]
-	if m == nil and db.buffs and db.buffs[buff.key] ~= nil then
-		m = db.buffs[buff.key] and "ALWAYS" or "NEVER"
+-- "NEVER", "GROUP" or "ALWAYS" as kept (the old on/off ticks carry over)
+local function SavedMode(key)
+	local m = db.mode and db.mode[key]
+	if m == nil and db.buffs and db.buffs[key] ~= nil then
+		m = db.buffs[key] and "ALWAYS" or "NEVER"
 	end
-	return m or buff.default or (buff.off and "NEVER" or "ALWAYS")
+	return m
+end
+
+-- the class's buffs: one choice for all. Not made yet: what each had, when
+-- it was the same for all of them
+local function BuffsMode()
+	local m = db.mode and db.mode.BUFFS
+	if m then
+		return m
+	end
+	for _, buff in ipairs(MyBuffs()) do
+		if not buff.off then
+			local one = SavedMode(buff.key) or "ALWAYS"
+			if m and one ~= m then
+				return "ALWAYS"
+			end
+			m = one
+		end
+	end
+	return m or "ALWAYS"
+end
+
+local function Mode(buff)
+	if OWN_ROW[buff.key] then
+		return SavedMode(buff.key) or buff.default or (buff.off and "NEVER" or "ALWAYS")
+	end
+	local m = BuffsMode()
+	-- a situational one (Shadow Protection): the macro's only, unless it had
+	-- been switched on
+	if buff.off and m ~= "NEVER" then
+		return SavedMode(buff.key) or "NEVER"
+	end
+	return m
+end
+
+-- a tank's buff (Righteous Fury): only with that role in the group. The game
+-- doesn't know which talents are a tank's, the player says it with the role
+local function Fits(buff)
+	if not buff.tank then
+		return true
+	end
+	return UnitGroupRolesAssigned ~= nil and Clean(UnitGroupRolesAssigned("player")) == "TANK"
 end
 
 local function BuffOn(buff)
+	if not Fits(buff) then
+		return false
+	end
 	local m = Mode(buff)
 	return m == "ALWAYS" or (m == "GROUP" and IsInGroup())
 end
@@ -516,7 +566,7 @@ end
 -- left and "Show reminders for" still count.
 local macroPass = false
 local function On(buff)
-	return macroPass or BuffOn(buff)
+	return (macroPass and Fits(buff)) or BuffOn(buff)
 end
 local function Dismissed(k)
 	return not macroPass and dismissed[k]
@@ -808,7 +858,7 @@ local function Stones(out, me, buff)
 				dismissed[k] = nil
 				Soon(GetTime() + left - remind)
 			elseif not secret and not dismissed[k] then
-				for _, stone in ipairs(D.STONES[kind]) do
+				for _, stone in ipairs(D.WeaponItems(kind, me.class)) do
 					if ItemCount(stone) > 0 then
 						Push(out, 1, { item = stone, keys = { k }, isPlayer = true, where = hand.where,
 							macro = "/use item:" .. stone .. "\n/use " .. hand.slot })
@@ -860,6 +910,36 @@ local function Flask(out, me, buff)
 	end
 end
 
+-- no tracking skill on: the last one used on this character, else the first
+-- known. After everything else; in the macro too, but only when reminded
+-- (never cast for someone who left it off).
+local function Tracking(out, me)
+	if me.auras.__secret then
+		return
+	end
+	local k = DKey(me.guid, D.TRACKING.key)
+	db.tracking = db.tracking or {}
+	if me.auras[D.TRACKING.also] then
+		dismissed[k] = nil
+		return
+	end
+	local last = db.tracking[me.guid] or (SetGoCharDB and tonumber(SetGoCharDB.tracking))
+	local pick
+	for _, id in ipairs(D.TRACKING.spells) do
+		if me.auras[id] then
+			db.tracking[me.guid] = id
+			dismissed[k] = nil
+			return
+		end
+		if Known(id) and (not pick or id == last) then
+			pick = id
+		end
+	end
+	if pick and not Dismissed(k) then
+		Push(out, 9, { unit = "player", name = me.name, spell = pick, keys = { k }, isPlayer = true })
+	end
+end
+
 local function Collect()
 	local out = {}
 	wake = GetTime() + 60
@@ -906,7 +986,7 @@ local function Collect()
 			end
 		end
 	end
-	-- stones and flasks: on you, out of combat; never in the macro
+	-- stones, oils and flasks: on you, out of combat; never in the macro
 	if db.self ~= false and not macroPass then
 		for _, buff in ipairs(D.CONSUMABLES) do
 			if BuffOn(buff) then
@@ -917,6 +997,9 @@ local function Collect()
 				end
 			end
 		end
+	end
+	if db.self ~= false and BuffOn(D.TRACKING) then
+		Tracking(out, me)
 	end
 	local t = TargetBuff(buffs)
 	if t then
@@ -1103,7 +1186,32 @@ local function SetMacroButton(c)
 	end
 end
 
-local function SetMacro(c)
+-- Writing the macro makes Blizzard's macro window load the selected one again,
+-- and what the player was typing there is lost: while it is open the text
+-- waits, and is written once it closes. (The cast doesn't: the button picks
+-- it at the click.)
+local macroWindowHooked = false
+local SetMacro
+local function MacroWindowOpen()
+	local w = _G.MacroFrame
+	if not (w and w:IsShown()) then
+		return false
+	end
+	if not macroWindowHooked then
+		macroWindowHooked = true
+		w:HookScript("OnHide", function()
+			-- after Blizzard has saved what was typed
+			C_Timer.After(0, function()
+				if ON then
+					SetMacro(mouseCand or macroCand)
+				end
+			end)
+		end)
+	end
+	return true
+end
+
+function SetMacro(c)
 	SetMacroButton(c)
 	if InCombatLockdown() or not GetMacroIndexByName then
 		return
@@ -1113,7 +1221,7 @@ local function SetMacro(c)
 		return
 	end
 	local body = MacroBody(c)
-	if body ~= lastBody then
+	if body ~= lastBody and not MacroWindowOpen() then
 		-- name and icon left as they are; remembered only once it worked
 		local _, icon = GetMacroInfo(idx)
 		local ok, err = pcall(EditMacro, idx, MACRO, icon or MACRO_ICON, body)
@@ -1234,11 +1342,17 @@ local function Hidden(why)
 	end
 end
 
-local RefreshGrid, OpenSettings, RefreshMini
+local RefreshMini
 local minimized = {} -- the reminders dismissed with the right click, in order
 
 local function Update()
 	if InCombatLockdown() then
+		return
+	end
+	-- in Edit Mode a box stands for each window (Positions.lua)
+	if ns.editing then
+		Show(nil)
+		RefreshMini()
 		return
 	end
 	if UnitIsDeadOrGhost("player") or UnitOnTaxi("player") then
@@ -1261,7 +1375,6 @@ local function Update()
 		macroCand = ok and c or nil
 	end
 	SetMacro(mouseCand or macroCand)
-	RefreshGrid()
 	RefreshMini()
 end
 
@@ -1278,8 +1391,8 @@ local function Dismiss()
 	Update()
 end
 
--- The minimized reminders: a small round button, its own place (Ctrl +
--- drag), with how many there are. A click brings back the first one. One
+-- The minimized reminders: a small round button, its own place
+-- (Positions.lua), with how many there are. A click brings back the first one. One
 -- leaves the list by itself once it's no longer needed (dismissed cleared).
 local mini
 local function MiniStillHidden(e)
@@ -1301,60 +1414,58 @@ local function MiniTooltip(self)
 	GameTooltip:Show()
 end
 
-local function BuildMini()
-	mini = CreateFrame("Button", "SetGoBlessMinimized", UIParent)
-	mini:SetSize(30, 30)
-	mini:SetFrameStrata("MEDIUM")
-	mini:SetMovable(true)
-	mini:SetClampedToScreen(true)
-	mini:RegisterForClicks("LeftButtonUp")
-	mini:RegisterForDrag("LeftButton")
-	local pos = db.miniPos
-	if type(pos) == "table" and pos[1] then
-		mini:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
-	elseif btn then
-		-- the first time: right of the big button
-		mini:SetPoint("LEFT", btn, "RIGHT", 6, 0)
-	else
-		mini:SetPoint("CENTER", UIParent, "CENTER", 170, -180)
+-- the circle the level sits in on Blizzard's player frame, its ground
+-- included; without it, a round dark ground with the minimap buttons' ring
+local MINI = 39 -- the size it has there
+local function MiniArt(f)
+	local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("UI-HUD-UnitFrame-SmallCircle")
+	if info then
+		local circle = f:CreateTexture(nil, "ARTWORK")
+		circle:SetAtlas("UI-HUD-UnitFrame-SmallCircle")
+		local w, h = info.width or 1, info.height or 1
+		local k = f:GetWidth() / math.max(w, h, 1)
+		circle:SetSize(w * k, h * k)
+		circle:SetPoint("CENTER")
+		return
 	end
-	-- a round dark ground with the number in it, the minimap buttons' ring
-	mini.icon = mini:CreateTexture(nil, "BACKGROUND")
-	mini.icon:SetColorTexture(0, 0, 0, 0.6)
-	mini.icon:SetPoint("TOPLEFT", 4, -4)
-	mini.icon:SetPoint("BOTTOMRIGHT", -4, 4)
-	local mask = mini:CreateMaskTexture()
-	mask:SetAllPoints(mini.icon)
+	f.icon = f:CreateTexture(nil, "BACKGROUND")
+	f.icon:SetColorTexture(0, 0, 0, 0.6)
+	f.icon:SetPoint("TOPLEFT", 4, -4)
+	f.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+	local mask = f:CreateMaskTexture()
+	mask:SetAllPoints(f.icon)
 	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("CircleMask") then
 		mask:SetAtlas("CircleMask")
 	else
 		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	end
-	mini.icon:AddMaskTexture(mask)
-	local ring = mini:CreateTexture(nil, "OVERLAY")
+	f.icon:AddMaskTexture(mask)
+	local ring = f:CreateTexture(nil, "OVERLAY")
 	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	ring:SetSize(52, 52)
+	ring:SetSize(MINI * 52 / 30, MINI * 52 / 30)
 	ring:SetPoint("TOPLEFT", -1, 1)
+end
+
+local function BuildMini()
+	mini = CreateFrame("Button", "SetGoBlessMinimized", UIParent)
+	mini:SetSize(MINI, MINI)
+	mini:SetFrameStrata("TOOLTIP") -- over every window
+	mini:RegisterForClicks("LeftButtonUp")
+	ns.AddWindow("mini", mini)
+	MiniArt(mini)
 	local hl = mini:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 	hl:SetBlendMode("ADD")
 	hl:SetAllPoints()
 	mini.count = mini:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	mini.count:SetPoint("CENTER", 0, 0)
+	local font, _, flags = mini.count:GetFont()
+	if font then
+		mini.count:SetFont(font, 19, flags)
+	end
+	mini.count:SetJustifyH("CENTER")
+	mini.count:SetPoint("CENTER", 0, -0.5) -- as Blizzard has the level
 	mini.count:SetDrawLayer("OVERLAY", 7)
 
-	mini:SetScript("OnDragStart", function(self)
-		if IsControlKeyDown() then
-			self:StartMoving()
-		end
-	end)
-	mini:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		local point, _, rel, x, y = self:GetPoint(1)
-		self:ClearAllPoints()
-		self:SetPoint(point, UIParent, rel, x, y)
-		db.miniPos = { point, rel, math.floor(x + 0.5), math.floor(y + 0.5) }
-	end)
 	mini:SetScript("OnClick", function(self)
 		-- the first one back
 		local e = table.remove(minimized, 1)
@@ -1379,7 +1490,7 @@ function RefreshMini()
 		end
 	end
 	local first = minimized[1]
-	if not first or not ON then
+	if not first or not ON or ns.editing then
 		if mini then
 			mini:Hide()
 		end
@@ -1408,8 +1519,8 @@ local function PartyMembers()
 	return list
 end
 
--- right click: what each party member gets, until they or you leave
--- one member's choices (radios) under a menu entry
+-- What one party member gets, until they or you leave: radios under an entry
+-- of the right click menu on their unit frame
 local function MemberChoices(sub, m)
 	local _, myClass = UnitClass("player")
 	local function Is(v)
@@ -1432,103 +1543,9 @@ local function MemberChoices(sub, m)
 	sub:CreateRadio(L.MENU_SKIP, Is("SKIP"), Set("SKIP"))
 end
 
-local function ClassColored(m)
-	local color = RAID_CLASS_COLORS and m.class and RAID_CLASS_COLORS[m.class]
-	return color and color.WrapTextInColorCode and color:WrapTextInColorCode(m.name) or m.name
-end
-
-local function OpenMenu(owner)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		return
-	end
-	local members = PartyMembers()
-	if #members == 0 then
-		return
-	end
-	MenuUtil.CreateContextMenu(owner or btn, function(_, root)
-		root:CreateTitle(L.MENU_TITLE)
-		for _, m in ipairs(members) do
-			MemberChoices(root:CreateButton(ClassColored(m)), m)
-		end
-	end)
-end
-
 --------------------------------------------------------------------------------
--- The party's buffs: a small window, one row per member (you first): class
--- icon, name, and the buff they get. Right click the buff to change it for
--- as long as you're in that party.
+-- The page's class list: a row per class, with the buff each one gets
 --------------------------------------------------------------------------------
-
-local grid
-
--- the blessing this member is down for: the party's choice, else the first
--- not taken by another paladin (yours counts as theirs)
-local function AssignedBlessing(m)
-	local o = overrides[m.guid]
-	if o and o ~= "SKIP" then
-		return o
-	end
-	local auras = CachedAuras(m.unit, m.guid)
-	for _, key in ipairs(BlessingOrder(m.class, m.guid)) do
-		local b = D.BLESSINGS[key]
-		local ids = D.AllIds(b)
-		local taken, mine = false, false
-		for id in pairs(ids) do
-			local a = auras[id]
-			if a then
-				if a.mine then
-					mine = true
-				else
-					taken = true
-				end
-			end
-		end
-		if mine then
-			return key
-		end
-		if not taken and BestRank(b.ranks, m.level) then
-			return key
-		end
-	end
-end
-
--- what the member's buff icon shows: spell id, or nil for none
-local function AssignedSpell(m)
-	if overrides[m.guid] == "SKIP" or (m.class and db.classSkip and db.classSkip[m.class]) then
-		return nil
-	end
-	for _, buff in ipairs(MyBuffs()) do
-		if not buff.self and not buff.stance and BuffOn(buff) then
-			if buff.blessing then
-				local key = m.class and AssignedBlessing(m)
-				if key then
-					return D.BLESSINGS[key].ranks[1][1]
-				end
-			elseif not (buff.skip and m.class and buff.skip[m.class]) then
-				return buff.ranks[1][1]
-			end
-		end
-	end
-end
-
-local function GridMembers()
-	local list = {}
-	local function Add(unit)
-		local guid = Clean(UnitGUID(unit))
-		local _, class = UnitClass(unit)
-		if guid then
-			list[#list + 1] = { unit = unit, guid = guid, name = Clean(UnitName(unit)) or "?", class = Clean(class),
-				level = tonumber(Clean(UnitLevel(unit))) or 0 }
-		end
-	end
-	Add("player")
-	for i = 1, 4 do
-		if UnitExists("party" .. i) then
-			Add("party" .. i)
-		end
-	end
-	return list
-end
 
 local ROW = 26
 local SLOT = 22
@@ -1554,12 +1571,14 @@ local function ClassSpell(class)
 		return nil
 	end
 	for _, buff in ipairs(MyBuffs()) do
-		if not buff.self and not buff.stance and not buff.blessing and BuffOn(buff)
+		if not buff.self and not buff.stance and not buff.blessing and not buff.off
 			and not (buff.skip and buff.skip[class]) then
 			return buff.ranks[1][1]
 		end
 	end
 end
+
+local RefreshDefaults -- the page's class list, below
 
 -- a click on a slot: the choices for what it stands for
 local function SlotMenu(slot)
@@ -1567,10 +1586,7 @@ local function SlotMenu(slot)
 		return
 	end
 	MenuUtil.CreateContextMenu(slot, function(_, root)
-		if slot.kind == "member" then
-			root:CreateTitle(ClassColored(slot.member))
-			MemberChoices(root, slot.member)
-		elseif slot.kind == "prio" then
+		if slot.kind == "prio" then
 			local class, i = slot.class, slot.i
 			root:CreateTitle(ClassName(class) .. " " .. i)
 			local function Pick(v)
@@ -1578,7 +1594,7 @@ local function SlotMenu(slot)
 				db.classPrio[class] = ClassChoices(class)
 				db.classPrio[class][i] = v
 				Request()
-				RefreshGrid()
+				RefreshDefaults()
 			end
 			root:CreateRadio(L.EMPTY, function()
 				return ClassChoices(class)[i] == "NONE"
@@ -1599,7 +1615,7 @@ local function SlotMenu(slot)
 				db.classSkip = db.classSkip or {}
 				db.classSkip[class] = skip or nil
 				Request()
-				RefreshGrid()
+				RefreshDefaults()
 			end
 			root:CreateRadio(L.CLASS_BUFF, function()
 				return not (db.classSkip and db.classSkip[class])
@@ -1632,7 +1648,7 @@ local function Slot(parent)
 		else
 			GameTooltip:SetText(self.kind == "prio" and L.EMPTY or L.GRID_SKIP, 1, 1, 1)
 		end
-		GameTooltip:AddLine(self.kind == "prio" and L.GRID_PRIO_TIP or L.GRID_TIP, 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine(self.kind == "prio" and L.GRID_PRIO_TIP or L.CLASS_TIP, 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function()
@@ -1642,14 +1658,10 @@ local function Slot(parent)
 end
 
 -- a row: class icon, name, and up to three slots on the right
-local function GridRow(i)
-	local row = grid.rows[i]
-	if row then
-		return row
-	end
-	row = CreateFrame("Frame", nil, grid.content)
-	row:SetSize(grid.content:GetWidth(), ROW)
-	row:SetPoint("TOPLEFT", grid.content, "TOPLEFT", 0, -(i - 1) * ROW)
+local function ClassRow(parent, width, y)
+	local row = CreateFrame("Frame", nil, parent)
+	row:SetSize(width, ROW)
+	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
 	row.class = row:CreateTexture(nil, "ARTWORK")
 	row.class:SetSize(18, 18)
 	row.class:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -1664,7 +1676,6 @@ local function GridRow(i)
 		b:SetPoint("RIGHT", row, "RIGHT", -2 - (3 - j) * (SLOT + 4), 0)
 		row.slots[j] = b
 	end
-	grid.rows[i] = row
 	return row
 end
 
@@ -1693,167 +1704,57 @@ local function SetClassIcon(row, class)
 	end
 end
 
--- in a party: its members and what each gets (or the defaults, with the
--- button); alone: every class and its defaults
-function RefreshGrid()
-	if not (grid and grid:IsShown()) then
-		return
+-- The page's list: every class and what it gets by default. A paladin's
+-- blessings in order; for the others, their buff or none. Nothing for a
+-- class with no buff for others.
+local defaultLists = {} -- one per page built: its refresh
+function RefreshDefaults()
+	for _, refresh in ipairs(defaultLists) do
+		refresh()
 	end
-	local inGroup = IsInGroup()
-	if not inGroup then
-		grid.view = "defaults"
-	end
-	local n = 0
-	if grid.view == "party" then
-		for _, m in ipairs(GridMembers()) do
-			n = n + 1
-			local row = GridRow(n)
-			SetClassIcon(row, m.class)
-			row.name:SetText(ClassColored(m))
-			row.slots[1]:Hide()
-			row.slots[2]:Hide()
-			SetSlot(row.slots[3], "member", AssignedSpell(m))
-			row.slots[3].member = m
-			row:Show()
+end
+
+local function HasClassBuffs()
+	for _, buff in ipairs(MyBuffs()) do
+		if not buff.self and not buff.stance and not buff.off then
+			return true
 		end
-	else
-		for _, class in ipairs(ALL_CLASSES) do
-			n = n + 1
-			local row = GridRow(n)
-			SetClassIcon(row, class)
-			row.name:SetText(ClassName(class))
+	end
+	return false
+end
+
+local function BuildDefaults(page, y, width)
+	local rows = {}
+	for i, class in ipairs(ALL_CLASSES) do
+		local row = ClassRow(page, width, y + (i - 1) * ROW)
+		SetClassIcon(row, class)
+		row.name:SetText(ClassName(class))
+		rows[i] = row
+	end
+	local function Refresh()
+		for i, class in ipairs(ALL_CLASSES) do
+			local slots = rows[i].slots
 			if MY_CLASS == "PALADIN" then
 				local choices = ClassChoices(class)
 				for j = 1, 3 do
 					local b = D.BLESSINGS[choices[j]]
-					SetSlot(row.slots[j], "prio", b and b.ranks[1][1], true)
-					row.slots[j].class, row.slots[j].i = class, j
+					SetSlot(slots[j], "prio", b and b.ranks[1][1], true)
+					slots[j].class, slots[j].i = class, j
 				end
 			else
-				row.slots[1]:Hide()
-				row.slots[2]:Hide()
-				SetSlot(row.slots[3], "class", ClassSpell(class))
-				row.slots[3].class = class
-			end
-			row:Show()
-		end
-	end
-	for i = n + 1, #grid.rows do
-		grid.rows[i]:Hide()
-	end
-	local h = n * ROW
-	-- the two views: the one showing is greyed; Party only in a party
-	grid.partyBtn:SetEnabled(inGroup and grid.view ~= "party")
-	grid.defaultsBtn:SetEnabled(grid.view ~= "defaults")
-	grid:SetHeight(grid.top + h + grid.bottom)
-end
-
--- the window: Blizzard's frame, as SetGo!'s own window
-local function EnsureGrid()
-	if grid then
-		return grid
-	end
-	local ok, f = pcall(CreateFrame, "Frame", "SetGoBlessParty", UIParent, "ButtonFrameTemplate")
-	if not ok or not f then
-		f = CreateFrame("Frame", "SetGoBlessParty", UIParent, "BackdropTemplate")
-		if f.SetBackdrop then
-			f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-				edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-			f:SetBackdropColor(0, 0, 0, 0.85)
-		end
-		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-	end
-	grid = f
-	if ButtonFrameTemplate_HidePortrait and grid.PortraitContainer then
-		ButtonFrameTemplate_HidePortrait(grid)
-	end
-	if ButtonFrameTemplate_HideButtonBar and grid.Inset then
-		ButtonFrameTemplate_HideButtonBar(grid)
-	end
-	grid:SetSize(250, 120)
-	-- below the menus (FULLSCREEN_DIALOG), so the right click choices show
-	-- over it
-	grid:SetFrameStrata("DIALOG")
-	grid:SetMovable(true)
-	grid:EnableMouse(true)
-	grid:SetClampedToScreen(true)
-	grid:RegisterForDrag("LeftButton")
-	grid:SetScript("OnDragStart", grid.StartMoving)
-	grid:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		local point, _, rel, x, y = self:GetPoint()
-		db.gridPos = { point, rel, x, y }
-	end)
-	local pos = db.gridPos
-	if type(pos) == "table" and pos[1] then
-		grid:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
-	else
-		grid:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
-	end
-	if grid.SetTitle then
-		grid:SetTitle(L.MENU_BUTTON)
-	else
-		local title = grid.TitleText or grid:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		if not grid.TitleText then
-			title:SetPoint("TOP", grid, "TOP", 0, -5)
-		end
-		title:SetText(L.MENU_BUTTON)
-	end
-	-- the content sits in the template's inset, wherever the template puts it
-	grid.top, grid.bottom = 30, 12
-	if grid.Inset then
-		for i = 1, grid.Inset:GetNumPoints() do
-			local point, _, _, _, y = grid.Inset:GetPoint(i)
-			if point == "TOPLEFT" then
-				grid.top = -y + 8
-			elseif point == "BOTTOMRIGHT" then
-				grid.bottom = y + 8
+				slots[1]:Hide()
+				slots[2]:Hide()
+				SetSlot(slots[3], "class", ClassSpell(class))
+				slots[3].class = class
 			end
 		end
 	end
-	grid.content = CreateFrame("Frame", nil, grid)
-	grid.content:SetPoint("TOPLEFT", grid, "TOPLEFT", 12, -grid.top)
-	grid.content:SetSize(250 - 24, 10)
-	grid.rows = {}
-	grid.view = "party"
-	-- the two views, in the frame's band between the title and the inset
-	local function ViewButton(text, view)
-		local b = CreateFrame("Button", nil, grid, "UIPanelButtonTemplate")
-		b:SetSize(100, 22)
-		b:SetText(text)
-		b:SetScript("OnClick", function()
-			grid.view = view
-			RefreshGrid()
-		end)
-		return b
+	Refresh()
+	defaultLists[#defaultLists + 1] = Refresh
+	if type(page.refreshers) == "table" then
+		table.insert(page.refreshers, Refresh)
 	end
-	grid.partyBtn = ViewButton(L.VIEW_PARTY, "party")
-	grid.defaultsBtn = ViewButton(L.VIEW_DEFAULTS, "defaults")
-	local band = -math.floor((24 + grid.top - 8) / 2 - 11 + 0.5)
-	grid.partyBtn:SetPoint("TOPRIGHT", grid, "TOP", -2, band)
-	grid.defaultsBtn:SetPoint("TOPLEFT", grid, "TOP", 2, band)
-	tinsert(UISpecialFrames, "SetGoBlessParty")
-	grid:Hide()
-	return grid
-end
-
-local function OpenGrid()
-	EnsureGrid()
-	if not grid:IsShown() then
-		grid.view = "party"
-	end
-	grid:Show()
-	grid:Raise()
-	RefreshGrid()
-end
-
-local function ToggleGrid()
-	if EnsureGrid():IsShown() then
-		grid:Hide()
-	else
-		OpenGrid()
-	end
+	return y + #ALL_CLASSES * ROW + 10
 end
 
 -- Blizzard's right click menu on a unit frame: the same choices, for a
@@ -1868,101 +1769,25 @@ local function HookUnitMenus()
 		if not guid then
 			return
 		end
-		root:CreateDivider()
-		local sub = root:CreateButton(L.TITLE)
 		for _, m in ipairs(PartyMembers()) do
 			if m.guid == guid then
+				root:CreateDivider()
+				local sub = root:CreateButton(L.TITLE)
 				MemberChoices(sub, m)
-				sub:CreateDivider()
+				-- this module's options
+				if SetGo.OpenModules then
+					sub:CreateDivider()
+					sub:CreateButton(L.SETTINGS, function()
+						SetGo.OpenModules(KEY)
+					end)
+				end
 				break
 			end
 		end
-		sub:CreateButton(L.MENU_BUTTON, function()
-			OpenGrid()
-		end)
-		sub:CreateButton(L.SETTINGS, function()
-			OpenSettings()
-		end)
 	end
 	for _, tag in ipairs({ "MENU_UNIT_SELF", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_RAID", "MENU_UNIT_PLAYER", "MENU_UNIT_FRIEND" }) do
 		pcall(Menu.ModifyMenu, tag, Modify)
 	end
-end
-
--- SetGo! open on this module's page
-function OpenSettings()
-	if InCombatLockdown() or not SetGo.Open then
-		return
-	end
-	SetGo.Open()
-	local pages = SetGo.BuildPath and SetGo.BuildPath("modules") or {}
-	for i, page in ipairs(pages) do
-		if page.key == "module_" .. KEY then
-			SetGo.Select("modules", i)
-			return
-		end
-	end
-end
-
--- a button under Blizzard's party and raid panel (the one on the left of
--- the screen), for the settings
-local function HookRaidManager()
-	local manager = CompactRaidFrameManager
-	local display = manager and (manager.displayFrame or CompactRaidFrameManagerDisplayFrame)
-	if not display then
-		return
-	end
-	local b = CreateFrame("Button", nil, display, "UIPanelButtonTemplate")
-	b:SetText(L.TITLE)
-	b:SetHeight(22)
-	b:SetPoint("TOPLEFT", display, "BOTTOMLEFT", 8, -2)
-	b:SetPoint("TOPRIGHT", display, "BOTTOMRIGHT", -8, -2)
-	b:SetScript("OnClick", function()
-		ToggleGrid()
-	end)
-	if SetGo.Widgets and SetGo.Widgets.TipScripts then
-		SetGo.Widgets.TipScripts(b, L.MENU_BUTTON, L.MENU_BUTTON_DESC)
-	end
-end
-
--- Ctrl + drag: lines through the middle of the screen while moving, and
--- the button snaps to them when let go close enough
-local SNAP = 24
-local guides
-local function Guides(show)
-	if not guides then
-		local v = UIParent:CreateTexture(nil, "OVERLAY")
-		v:SetColorTexture(1, 0.82, 0, 0.4)
-		v:SetWidth(2)
-		v:SetPoint("TOP", UIParent, "TOP")
-		v:SetPoint("BOTTOM", UIParent, "BOTTOM")
-		local h = UIParent:CreateTexture(nil, "OVERLAY")
-		h:SetColorTexture(1, 0.82, 0, 0.4)
-		h:SetHeight(2)
-		h:SetPoint("LEFT", UIParent, "LEFT")
-		h:SetPoint("RIGHT", UIParent, "RIGHT")
-		guides = { v, h }
-	end
-	for _, t in ipairs(guides) do
-		t:SetShown(show)
-	end
-end
-
-local function SnapAndSave()
-	local cx, cy = btn:GetCenter()
-	local ux, uy = UIParent:GetCenter()
-	local scale = btn:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	local dx, dy = cx * scale - ux, cy * scale - uy
-	if math.abs(dx) < SNAP then
-		dx = 0
-	end
-	if math.abs(dy) < SNAP then
-		dy = 0
-	end
-	dx, dy = math.floor(dx / scale + 0.5), math.floor(dy / scale + 0.5)
-	btn:ClearAllPoints()
-	btn:SetPoint("CENTER", UIParent, "CENTER", dx, dy)
-	db.pos = { "CENTER", "CENTER", dx, dy }
 end
 
 local function Build()
@@ -1978,18 +1803,7 @@ local function Build()
 	btn:SetSize(w, h)
 	btn:SetFrameStrata("MEDIUM")
 	btn:RegisterForClicks("AnyUp", "AnyDown")
-	btn:RegisterForDrag("LeftButton")
-	btn:SetMovable(true)
-	btn:SetClampedToScreen(true)
-	-- ctrl + left click does nothing, so dragging doesn't cast
-	btn.noop = function() end
-	btn:SetAttribute("ctrl-type1", "noop")
-	local pos = db.pos
-	if type(pos) == "table" and pos[1] then
-		btn:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
-	else
-		btn:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
-	end
+	ns.AddWindow("button", btn)
 
 	local bg = btn:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
@@ -2028,17 +1842,6 @@ local function Build()
 	count = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	count:SetPoint("TOPRIGHT", box, "TOPRIGHT", -pad, -3)
 
-	btn:SetScript("OnDragStart", function(self)
-		if IsControlKeyDown() and not InCombatLockdown() then
-			self:StartMoving()
-			Guides(true)
-		end
-	end)
-	btn:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		Guides(false)
-		SnapAndSave()
-	end)
 	btn:SetScript("PostClick", function(_, button, down)
 		if down ~= KeyDown() then
 			return
@@ -2232,10 +2035,8 @@ end
 -- Page in SetGo!
 --------------------------------------------------------------------------------
 
--- a reminder with a length: its name, then when (dropdown) and how long
--- before it ends (slider, greyed while Never) on one line
--- a reminder: its name, then on one line when (dropdown) and, for buffs
--- with a length, how long before the end (slider, greyed while Never).
+-- a reminder: its name, then when (dropdown) and, for buffs with a length,
+-- how long before the end under it (slider, greyed while Never).
 -- extras: checkboxes after the dropdown instead ({ label, tip, setting })
 local function RemindRow(buff, name, mode, ModeOptions, extras)
 	return { kind = "custom", build = function(page, y, width)
@@ -2246,14 +2047,15 @@ local function RemindRow(buff, name, mode, ModeOptions, extras)
 		local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
 		dd:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -y)
 		dd:SetWidth(140)
-		W.TipScripts(dd, name, L.BUFF_DESC, true)
+		W.TipScripts(dd, name, buff.tip or buff.tracking and L.TRACKING_DESC or L.BUFF_DESC, true)
 		local refreshers = {}
 		local height = 26
 		local slider
 		if buff.dur then
 			slider = CreateFrame("Frame", nil, page, "MinimalSliderWithSteppersTemplate")
-			slider:SetPoint("LEFT", dd, "RIGHT", 16, 0)
-			slider:SetSize(math.max(100, math.min(220, width - 140 - 16 - 70)), 20)
+			slider:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -(y + 32))
+			slider:SetSize(math.max(100, math.min(250, width - 70)), 20)
+			height = 52
 			W.TipScripts(slider, name, L.REMIND_DESC, true)
 			local max = math.min(buff.dur, 60)
 			local auto = math.max(1, math.floor(D.Threshold(buff.dur * 60) / 60 + 0.5))
@@ -2343,11 +2145,6 @@ local function Items()
 	end, function(on)
 		db.thanksOn = on and true or false
 	end)
-	local autoGrid = Pseudo("SETGO_BLESS_AUTO_GRID", L.AUTO_GRID, L.AUTO_GRID_DESC, true, function()
-		return db.autoGrid ~= false
-	end, function(on)
-		db.autoGrid = on and true or false
-	end)
 	local scope = Pseudo("SETGO_BLESS_SCOPE", L.SCOPE, L.SCOPE_DESC, "ALL", function()
 		return db.scope or "ALL"
 	end, function(v)
@@ -2361,13 +2158,15 @@ local function Items()
 			{ value = "ALL", label = L.SCOPE_ALL },
 		}
 	end
-	-- the macro to drag to a bar, and the two switches beside it
+	-- the macro to drag to a bar, and the switch beside it
 	local extras = {
-		{ label = L.AUTO_GRID, tip = L.AUTO_GRID_DESC, setting = autoGrid },
 		{ label = L.THANKS, tip = L.THANKS_DESC, setting = thanks },
 	}
+	-- with them, unseen: where the windows are
+	local quiet = ns.PlaceSettings()
+	quiet[#quiet + 1] = thanks
 	items = {
-		{ kind = "custom", build = function(page, y, width)
+		{ kind = "custom", settings = quiet, build = function(page, y, width)
 			local W = SetGo.Widgets
 			local b = CreateFrame("Button", nil, page)
 			b:SetSize(36, 36)
@@ -2393,7 +2192,7 @@ local function Items()
 			for i, e in ipairs(extras) do
 				local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
 				cb:SetSize(24, 24)
-				cb:SetPoint("TOPLEFT", page, "TOPLEFT", 50, -(y + (i - 1) * 22))
+				cb:SetPoint("TOPLEFT", page, "TOPLEFT", 50, -(y + 10 + (i - 1) * 22))
 				local text = W.Text(page, W.FONT_BODY, width - 80, e.label)
 				text:ClearAllPoints()
 				text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
@@ -2427,34 +2226,60 @@ local function Items()
 		}
 	end
 	local list = {}
+	-- the class's buffs, one row for all: what they are, in its tip
+	local names, tank, dur = {}, nil, nil
 	for _, buff in ipairs(MyBuffs()) do
-		list[#list + 1] = buff
+		local name = buff.blessing and L.BLESSINGS or buff.stance and L.AURA or SpellName(buff.ranks[1][1]) or buff.key
+		if not buff.off then
+			names[#names + 1] = name
+			dur = buff.dur and math.max(dur or 0, buff.dur) or dur
+		end
+		if buff.tank then
+			tank = L.TANK_DESC:format(name)
+		end
+	end
+	if #names > 0 then
+		list[1] = { key = "BUFFS", name = L.BUFFS, dur = dur,
+			tip = L.BUFFS_DESC:format(table.concat(names, ", ")) .. "\n\n" .. L.BUFF_DESC .. (tank and "\n\n" .. tank or "") }
 	end
 	for _, buff in ipairs(D.CONSUMABLES) do
 		list[#list + 1] = buff
 	end
+	list[#list + 1] = D.TRACKING
 	items[#items + 1] = { kind = "header", name = L.SEC_BUFFS }
 	for _, buff in ipairs(list) do
-		local name = buff.blessing and L.BLESSINGS or buff.stance and L.AURA or buff.stone and L.STONE
-			or buff.flask and L.FLASK or SpellName(buff.ranks[1][1]) or buff.key
+		local name = buff.name or buff.stone and L.STONE or buff.flask and L.FLASK or L.TRACKING
 		local s = Pseudo("SETGO_BLESS_MODE_" .. buff.key, name, L.BUFF_DESC, buff.default or (buff.off and "NEVER" or "ALWAYS"), function()
-			return Mode(buff)
+			return buff.key == "BUFFS" and BuffsMode() or Mode(buff)
 		end, function(v)
 			db.mode = db.mode or {}
 			db.mode[buff.key] = v
 			Request()
 		end)
-		items[#items + 1] = RemindRow(buff, name, s, ModeOptions)
+		local row = RemindRow(buff, name, s, ModeOptions)
+		row.settings = { s }
+		if buff.dur then
+			-- the slider's minutes (0 is a choice; -1: BlessYou!'s own)
+			row.settings[2] = Pseudo("SETGO_BLESS_REMIND_" .. buff.key, name, L.REMIND_DESC, -1, function()
+				return db.remind and tonumber(db.remind[buff.key]) or -1
+			end, function(v)
+				v = tonumber(v) or -1
+				db.remind = db.remind or {}
+				db.remind[buff.key] = v >= 0 and v or nil
+				Request()
+			end)
+		end
+		items[#items + 1] = row
+	end
+	-- what each class gets, when yours has something for them
+	if HasClassBuffs() then
+		items[#items + 1] = { kind = "header", name = MY_CLASS == "PALADIN" and L.GRID_PRIO or L.SEC_CLASSES }
+		items[#items + 1] = { kind = "custom", build = BuildDefaults }
 	end
 	return items
 end
 
--- shortcut: the buff menu, from the minimap button's right click menu
-SetGo.RegisterModule({ key = KEY, title = L.TITLE, items = Items, shortcut = function()
-	if ON then
-		ToggleGrid()
-	end
-end })
+SetGo.RegisterModule({ key = KEY, title = L.TITLE, items = Items })
 
 --------------------------------------------------------------------------------
 -- Events
@@ -2510,7 +2335,29 @@ do
 	end)
 end
 
-local lastInstance, wasInGroup
+-- the boxes that stand for the windows in Edit Mode
+local function EditBoxes()
+	local w, h = btn:GetSize()
+	ns.SetupEditMode({
+		{ key = "button", name = L.EDIT_BUTTON, width = w, height = h, draw = function(f)
+			local bg = f:CreateTexture(nil, "BACKGROUND")
+			bg:SetAllPoints()
+			if not bg:SetAtlas(ATLAS) then
+				bg:SetColorTexture(0, 0, 0, 0.7)
+			end
+			local tex = f:CreateTexture(nil, "ARTWORK")
+			tex:SetSize(52 * h / 96, 52 * h / 96)
+			tex:SetPoint("LEFT", f, "LEFT", 23 * w / 276, 0)
+			tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+			tex:SetTexture("Interface\\Icons\\Spell_Magic_GreaterBlessingofKings")
+		end },
+		{ key = "mini", name = L.EDIT_MINI, width = MINI, height = MINI, draw = MiniArt },
+	}, function()
+		Update()
+	end)
+end
+
+local lastInstance
 
 -- remembers the aura you switch on, to put that one back
 local function NoteAura()
@@ -2574,6 +2421,9 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 			"UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_MOUSEOVER_UNIT" }) do
 			self:RegisterEvent(e)
 		end
+		-- your role in the group (Righteous Fury), where the client has them
+		pcall(self.RegisterEvent, self, "PLAYER_ROLES_ASSIGNED")
+		pcall(self.RegisterEvent, self, "ROLE_CHANGED_INFORM")
 		self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 		-- the combat log, where Forever still gives it to addons; only out of
 		-- combat (thanks and buffs back are out of combat things anyway)
@@ -2597,8 +2447,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 		Request()
 	elseif event == "PLAYER_LOGIN" then
 		playerGUID = UnitGUID("player")
-		wasInGroup = IsInGroup()
-		HookRaidManager()
+		EditBoxes()
 		Request()
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		-- entering an instance brings dismissed buffs back
@@ -2613,12 +2462,6 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
 		Request()
 	elseif event == "GROUP_ROSTER_UPDATE" then
 		wipe(auraCache)
-		-- joining a party: the party window, if wanted
-		local inGroup = IsInGroup()
-		if inGroup and not wasInGroup and db.autoGrid ~= false and not InCombatLockdown() then
-			OpenGrid()
-		end
-		wasInGroup = inGroup
 		-- the party's own choices end with the party
 		if not IsInGroup() then
 			wipe(overrides)

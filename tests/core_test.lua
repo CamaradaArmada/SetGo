@@ -90,7 +90,7 @@ C_SpecializationInfo = { GetActiveSpecGroup = function() return TALENT end }
 
 -- old data: 0.16 (version 4), a profile using option profile 1; option
 -- profile 2 used by none
-SetGoDB = { version = 4, modules = { fannypack = true, chat = false },
+SetGoDB = { version = 4, introSeen = true, modules = { fannypack = true, chat = false },
 	profiles = { Old = { id = "old1", layout = { name = "Mine" }, ui = { bar2 = true, cdm = true }, options = 1,
 		keys = { W = "MOVEFORWARD" }, created = 10 } },
 	optionProfiles = { [1] = { name = "Opts", settings = { charVar = 5 } }, [2] = { name = "Orphan", settings = { charVar = 7 } } } }
@@ -153,7 +153,8 @@ local function LastPopup() return POPUPS[#POPUPS] end
 local ns = {}
 LOAD(B .. "/SetGo", { "Libs/LibStub/LibStub.lua", "Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua", "Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua" }, "SetGo", ns)
 LOAD(B .. "/SetGo", { "Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua" }, "SetGo", ns)
-LOAD(B .. "/SetGo", { "Locale.lua", "LocaleProfiles.lua", "Core.lua", "Data.lua", "Art.lua", "Pages.lua", "Profiles.lua", "Layouts.lua", "Addons.lua", "Backup.lua", "Skills.lua", "Tweaks/Core.lua", "Tweaks/Sparkles.lua", "Tweaks/Bars.lua", "Tweaks/XP.lua", "Tweaks/Tracking.lua", "Tweaks/Bags.lua", "Tweaks/QuestFilter.lua", "Tweaks/Tracker.lua", "Tweaks/Buffs.lua", "Tweaks/DamageMeter.lua", "Tweaks/MicroMenu.lua", "Tweaks/Page.lua", "PresetData.lua", "Widgets.lua", "UI.lua", "ProfileForm.lua", "Changelog.lua", "Settings.lua", "Keybinds.lua", "Minimap.lua", "Quick.lua", "MinimapButtons.lua", "Tour.lua", "Init.lua" }, "SetGo", ns)
+LOAD(B .. "/SetGo/Libs/LibEditMode", { "namespaced.lua", "LibEditMode.lua", "pools.lua", "widgets/button.lua", "widgets/checkbox.lua", "widgets/dialog.lua", "widgets/divider.lua", "widgets/dropdown.lua", "widgets/expander.lua", "widgets/extension.lua", "widgets/slider.lua", "widgets/colorpicker.lua" }, "SetGo", ns)
+LOAD(B .. "/SetGo", { "Locale.lua", "LocaleProfiles.lua", "Core.lua", "Data.lua", "Art.lua", "Pages.lua", "Profiles.lua", "Layouts.lua", "Addons.lua", "Backup.lua", "Skills.lua", "Tweaks/Core.lua", "EditBoxes.lua", "Tweaks/Sparkles.lua", "Tweaks/Bars.lua", "Tweaks/XP.lua", "Tweaks/Tracking.lua", "Tweaks/Bags.lua", "Tweaks/QuestFilter.lua", "Tweaks/Tracker.lua", "Tweaks/Buffs.lua", "Tweaks/DamageMeter.lua", "Tweaks/MicroMenu.lua", "Tweaks/Toasts.lua", "Tweaks/Page.lua", "LayoutOptions.lua", "PresetData.lua", "Widgets.lua", "UI.lua", "ProfileForm.lua", "Changelog.lua", "Settings.lua", "Keybinds.lua", "Minimap.lua", "Quick.lua", "MinimapButtons.lua", "EditMenu.lua", "Tour.lua", "Init.lua" }, "SetGo", ns)
 -- a module with one option (Chat)
 local chatDB = { font = "A" }
 local chatS = ns.Pseudo("SETGO_CHAT_font", "Font", "", "A", function() return chatDB.font end, function(v) chatDB.font = v end)
@@ -188,13 +189,13 @@ end
 -- migration (v7): keys and bars become the profile's own; settings its own
 -- because it applied them
 local old = SetGoDB.profiles.Old
-check(SetGoDB.version == 7 and type(SetGoDB.shared) == "table", "version 7, shared set")
+check(SetGoDB.version == 9 and type(SetGoDB.shared) == "table", "version 9, shared set")
 check(old.scope.settings == "profile" and old.scope.keys == "profile" and old.scope.bars == "profile", "Old: all its own")
 check(old.custom == nil and old.settings.charVar == 5, "custom gone, settings kept")
 
 FIRE_EVENT("PLAYER_ENTERING_WORLD", true, false)
 RUN_TIMERS()
-check(SetGoDB.shared.keys and SetGoDB.shared.keys.W == "MOVEFORWARD", "shared keys start from the game")
+check(SetGoDB.shared.keys == nil and old.keys.W == "MOVEFORWARD", "keys: the profile's own, no shared ones")
 check(SetGoDB.shared.settings and SetGoDB.shared.settings.charVar == 1, "shared settings start from the game")
 
 ns.Open()
@@ -215,22 +216,17 @@ check(ns.state.group == "newpreset", "old group: back to profiles")
 ns.ShowFormTab("settings")
 check(ns.state.group == "newpreset" and ns.form.tab == "layout", "settings: now on the Layout tab")
 check(ns.form.scope.settings == "profile" and ns.form.scope.keys == "profile", "shows the profile's scopes")
-ns.SetFormScope("keys", "global")
-check(ns.FormDirty(), "scope change: dirty")
-ns.FormButton()
-check(old.scope.keys == "global" and old.keys and old.keys.W == "MOVEFORWARD", "saved: keys Global, its own kept")
 
--- recording keys: into the shared set, only what changed
+-- recording keys: into the profile's own, only what changed
 -- (a profile's keys go on in the next frame, and the save's hook reads them
 -- in the one after: both pass before the player changes a key)
 RUN_TIMERS()
 RUN_TIMERS()
-SetGoDB.shared.keys.F1 = "OTHERCHAR" -- set by another character
+old.keys.F1 = "OTHERCHAR" -- set by another character
 bound.Q = "JUMP"
 SaveBindings()
 RUN_TIMERS()
-check(SetGoDB.shared.keys.Q == "JUMP" and SetGoDB.shared.keys.F1 == "OTHERCHAR", "shared keys: change merged, other kept")
-check(old.keys.Q == nil, "its own keys untouched")
+check(old.keys.Q == "JUMP" and old.keys.F1 == "OTHERCHAR", "its own keys: change merged, other kept")
 
 -- recording settings: Blizzard's Options window closing
 live.charVar = 6
@@ -246,39 +242,26 @@ FIRE_SCRIPT(SettingsPanel, "OnHide")
 RUN_TIMERS()
 check(SetGoDB.shared.settings.charVar == 8 and old.settings.charVar == 6, "Global: into the shared ones, its own kept")
 
--- bars Global: nothing recorded, nothing put back
-ns.SetFormScope("bars", "global")
-ns.FormButton()
-check(old.scope.bars == "global", "bars Global")
-local keptBars = ns.charDB.skills.old1[1][1]
+-- bars: always the profile's own, recorded as they change
 ACTIONS[1] = { "spell", 999 }
 CLOCK = CLOCK + 100
 FIRE_EVENT("ACTIONBAR_SLOT_CHANGED")
 RUN_TIMERS()
-check(ns.charDB.skills.old1[1][1] == keptBars, "Global bars: not recorded")
-check(ns.ProfileDiff("Old").skills == 0, "Global bars: not counted")
+check(ns.charDB.skills.old1[1][1] == "spell:999", "its own bars: recorded")
 
--- a new profile: everything Global; Profile copies from the game or another
+-- a new profile: settings Global, keys and bars its own; Profile copies from the game or another
 ns.SlotClick("options", nil)
-check(ns.form.scope.settings == "global" and ns.form.scope.keys == "global" and ns.form.scope.bars == "global", "new: all Global")
+check(ns.form.scope.settings == "global" and ns.form.scope.keys == "profile" and ns.form.scope.bars == "profile", "new: settings Global, keys and bars its own")
 -- 0.29: a new profile starts on the presets menu; Custom opens the tabs
 check(ns.form.choosing and not ns.FormDirty(), "new: the presets menu, nothing filled in")
 -- build 10: pick a preset (here the current configuration), then Customize
 ns.form.pick = ns.CurrentPreset()
 ns.FormCustomize()
 check(not ns.form.choosing and ns.form.tab == "layout", "Customize: the Layout tab")
-local nextButton = ns.FormFrames().next
-nextButton._scripts.OnClick(nextButton)
-check(ns.form.tab == "modules", "Next: Modules (tabs: Layout, Modules, Addons; Interface Tweaks on the wrench)")
 ns.ShowFormTab("settings")
-ns.SetFormScope("keys", "profile")
-check(ns.form.keys and ns.form.keys.Q == "JUMP", "Profile keys start from the game")
 ns.SetFormScope("settings", "profile")
 ns.FormCopyField("settings", old, "Old")
 check(ns.form.scope.settings == "profile" and ns.form.settings.charVar == 8, "copied what Old applies (the shared ones)")
-ns.FormCopyField("bars", nil, ns.L.COPY_CURRENT)
-check(ns.form.skillsFrom == nil, "bars Global: no copy")
-ns.SetFormScope("bars", "profile")
 ns.FormCopyField("bars", nil, ns.L.COPY_CURRENT)
 check(ns.form.skillsFrom == "current", "bars: current")
 ns.Refresh()
@@ -291,7 +274,6 @@ LastPopup().data.onAccept()
 local healer = SetGoDB.profiles.Healer
 check(healer and SetGoCharDB.profile == "Healer", "made and applied")
 check(healer.scope.keys == "profile" and healer.keys.Q == "JUMP" and healer.scope.settings == "profile" and healer.settings.charVar == 8, "its own keys and settings")
-check(healer.scope.bars == "profile", "its own bars")
 ns.ResumeSkills()
 
 -- several profiles on Global: applying one puts the shared set on
@@ -313,13 +295,15 @@ ns.ImportProfile(txt)
 check(ns.creating and ns.creating.edit == nil and ns.form.scope.settings == "global" and ns.form.layout.new, "import: a new profile, settings Global")
 ns.LeaveForm(function() ns.OpenForm("Healer") end)
 
--- modules tab and Save to active profile
-ns.SelectTab("modules")
-chatDB.font = "C"
-ns.SaveToActiveProfile()
-check(SetGoDB.profiles.Old.customModules and SetGoDB.profiles.Old.moduleSettings.SETGO_CHAT_font == "C", "modules saved")
-ns.SelectTab("settings")
-check(ns.state.group == "setgo", "SetGo! tab: its page")
+-- a module off in the profile in use only; off for the account wins
+ns.SetupModules() -- as at login: chat is off for the account
+ns.SetModuleOn("chat", true)
+check(ns.ModuleOn("chat") and ns.ProfileDiff("Old").total > 0, "module on: there is a module to switch")
+ns.SetModuleInProfile("chat", false)
+check(not ns.ModuleOn("chat") and ns.ModuleAccountOn("chat") and SetGoDB.profiles.Old.modulesOff.chat and ns.ModuleOn("chat", healer), "off in this profile, on in the others")
+check(#ns.ModulesDiff(SetGoDB.profiles.Old) == 0, "off in the profile, as it runs: nothing to switch")
+ns.SetModuleInProfile("chat", true)
+check(ns.ModuleOn("chat") and SetGoDB.profiles.Old.modulesOff == nil, "on again")
 
 -- menus
 ns.SelectTab("presets")
@@ -352,12 +336,11 @@ check(not F:IsShown(), "clean close")
 ns.Open()
 ns.LeaveForm(function() ns.OpenForm("Old") end)
 ns.ShowFormTab("settings")
-check(ns.form.scope.keys == "global", "Old keys Global")
-ns.FormCopyField("keys", SetGoDB.profiles.Healer, "Healer")
-check(ns.form.shared and ns.form.shared.keys.Q == "JUMP" and ns.FormDirty(), "Global copy waits on the form")
-SetGoDB.profiles.Healer.keys.ZZ = "JUMP"
+check(ns.form.scope.settings == "global", "Old settings Global")
+ns.FormCopyField("settings", SetGoDB.profiles.Healer, "Healer")
+check(ns.form.shared and ns.form.shared.settings.charVar == 8 and SetGoDB.shared.settings.charVar == 3 and ns.FormDirty(), "Global copy waits on the form")
 ns.FormButton()
-check(SetGoDB.shared.keys.ZZ == nil and SetGoDB.shared.keys.Q == "JUMP" and SetGoDB.shared.keys.F1 == nil, "shared keys replaced on save")
+check(SetGoDB.shared.settings.charVar == 8, "shared settings replaced on save")
 -- bars: copied into the active profile wait for Apply; recording doesn't overwrite them
 SetGoCharDB.profile = "Healer"
 local H = SetGoDB.profiles.Healer
@@ -405,10 +388,6 @@ for _, m in ipairs(ns.KNOWN_MODULES) do
 	if m.key == "quick" then quickListed = true end
 end
 check(not quickListed, "Quick! not a module any more")
--- the module pages have a header
-ns.SelectTab("modules")
-ns.SelectTab("settings")
-check(ns.state.group == "setgo", "SetGo! page")
 
 -- 1.2: Import is on the profiles' menus and makes a new profile
 ns.Open()
@@ -445,7 +424,7 @@ check(LastPopup().which == "SETGO_CONFIRM", "Save and apply asks")
 LastPopup().data.onAccept()
 local first = SetGoDB.profiles.First
 check(first and SetGoCharDB.profile == "First", "first profile made and applied")
-check(first.scope.settings == "global" and first.scope.keys == "global" and first.scope.bars == "global", "all Global")
+check(first.scope.settings == "global" and first.scope.keys == "profile" and first.scope.bars == "profile", "settings Global, keys and bars its own")
 check(first.layoutText ~= nil, "its own layout (text)")
 local slotFound
 for _, l in ipairs(LAYOUTS.layouts) do
@@ -483,19 +462,33 @@ FIRE_EVENT("PLAYER_REGEN_DISABLED")
 FIRE_EVENT("PLAYER_REGEN_ENABLED")
 if F:IsShown() then ns.Toggle() RUN_TIMERS() end
 SetGoCharDB.tourPending = true
+ns.db.introSeen = nil
+if SetGoQuickFrame:IsShown() then ns.ToggleQuick() end -- left open above
+LibDBIcon10_SetGo._parent = UIParent -- the mock's Minimap is never on screen
 FIRE_EVENT("PLAYER_ENTERING_WORLD", false, true)
 RUN_TIMERS()
 check(#TIPS == 1 and TIPS[1].text:find(ns.L.TOUR_QUICK, 1, true), "tour: starts after the reload, on the minimap button")
-
-TIPS[1].onAcknowledgeCallback()
-RUN_TIMERS()
-check(#TIPS == 2 and TIPS[2].text:find("Chat tip", 1, true) and not TIPS[2].hideArrow, "tour: a module's tip, at its frame")
+-- the Quick Menu open: its icons, one at a time
+ns.ToggleQuick()
+RUN_TICKERS()
+check(#TIPS == 2 and TIPS[2].text:find(ns.L.TOUR_OPTIONS, 1, true), "tour: the options icon")
 TIPS[2].onAcknowledgeCallback()
 RUN_TIMERS()
-check(#TIPS == 3 and TIPS[3].hideArrow and TIPS[3].buttonStyle == HelpTip.ButtonStyle.GotIt, "tour: no frame, no arrow; the last one Got it")
+check(#TIPS == 3 and TIPS[3].text:find(ns.L.TOUR_PROFILES, 1, true), "tour: the profiles icon")
 TIPS[3].onAcknowledgeCallback()
 RUN_TIMERS()
+check(#TIPS == 4 and TIPS[4].text:find(ns.L.TOUR_MODULES, 1, true) and TIPS[4].buttonStyle == HelpTip.ButtonStyle.GotIt, "tour: the modules icon, the last one")
+TIPS[4].onAcknowledgeCallback()
+RUN_TIMERS()
+check(ns.db.introSeen, "tour: the introduction once for the account")
+check(#TIPS == 5 and TIPS[5].text:find("Chat tip", 1, true) and not TIPS[5].hideArrow, "tour: a module's tip, at its frame")
+TIPS[5].onAcknowledgeCallback()
+RUN_TIMERS()
+check(#TIPS == 6 and TIPS[6].hideArrow and TIPS[6].buttonStyle == HelpTip.ButtonStyle.GotIt, "tour: no frame, no arrow; the last one Got it")
+TIPS[6].onAcknowledgeCallback()
+RUN_TIMERS()
 check(SetGoCharDB.tourPending == nil, "tour: done, not again")
+ns.ToggleQuick()
 -- build 10: Show the tour replays the first profile's tips
 check(ns.StartGuide() and ns.db.guideSeen, "tour: again from SetGo!'s page (the first profile's tips)")
 ns.Toggle()
@@ -561,12 +554,12 @@ check(FBAR["SetGo!: Bar test"] and FBAR["SetGo!: Bar test"].x == 42, "a preset: 
 check(SetGoDB.profiles["Bar test"].layoutData.fetch.x == 42, "and stays in the profile")
 
 -- 0.29: Blizzard's two layouts as presets: the layout only, modules off,
--- everything Global
+-- settings Global, keys and bars its own
 local bp = ns.BlizzardPresets()
 check(#bp == 2 and bp[1].blizzard ~= nil, "Blizzard's two layouts in the presets menu")
 local bo = ns.PresetOpts(bp[1])
 check(bo and bo.layout.template and bo.customModules and bo.modules.fetch == false, "a Blizzard preset: its layout, the modules off")
-check(bo.scope.settings == "global" and bo.scope.keys == "global" and bo.scope.bars == "global", "a Blizzard preset: all Global")
+check(bo.scope.settings == "global" and bo.scope.keys == "profile" and bo.scope.bars == "profile", "a Blizzard preset: settings Global, keys and bars its own")
 -- build 14: backups (the game keeps five; export and import as a code)
 local STORE = {}
 C_EncodingUtil = {

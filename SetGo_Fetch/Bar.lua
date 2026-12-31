@@ -241,7 +241,7 @@ function ns.CreateFlyoutArt(fly)
 end
 
 --------------------------------------------------------------------------------
--- Wheel (Edit Mode: Flyout style): opens around the mouse. In the middle, a
+-- Wheel (Flyout style): opens around the mouse. In the middle, a
 -- big slot with the main button's action (fly.center). The filled slots go
 -- above, in a half moon around the middle, opening downward: one sits
 -- straight on top, two side by side, and so on up to six from left to
@@ -440,7 +440,8 @@ function ns.CloseFlyout(main)
 	if fly.how == "key" then
 		ns.ReleaseChoiceKeys(main)
 	end
-	if fly.how ~= "hover" then
+	-- (the instant wheel plays its own, as it hides)
+	if fly.how ~= "hover" and fly.how ~= "wheel" then
 		ns.PlayFlyoutSound(false)
 	end
 	TrackWheel(main, false)
@@ -509,6 +510,7 @@ function ns.OpenFlyout(main, how)
 		end
 	end
 	local fly = main.fpFlyout
+	main:SetAttribute("fpopen", nil)
 	-- the wheel opens around the mouse, where it is now; a right click, or an
 	-- action being dragged onto the button, opens the line instead (to see
 	-- and fill the slots)
@@ -551,7 +553,8 @@ end
 
 local function HoverAllowed()
 	local layout = ns.Behavior()
-	if not layout.hover then
+	-- not with the wheel, which opens around the mouse
+	if not layout.hover or ns.Layout().flyStyle == "WHEEL" then
 		return false
 	end
 	local modifier = layout.modifier
@@ -572,6 +575,313 @@ local function MaybeHoverOpen(main)
 	-- Carrying an action always opens it, so the flyout slots can be filled.
 	if ns.CursorAction() or HoverAllowed() then
 		ns.OpenFlyout(main, "hover")
+	end
+end
+
+--------------------------------------------------------------------------------
+-- Instant wheel (setting "instant"): a button's key opens the wheel at once,
+-- in combat too, and letting go uses what the mouse points at. In combat only
+-- the game's secure code may show, move or click these frames, so opening,
+-- choosing and closing are all done in there. Our own code gets everything
+-- ready before (PrepareWheel) and only draws (OnShow, OnHide).
+--------------------------------------------------------------------------------
+
+local AREA = 8000 -- the mouse is read against a square this big, centred on the wheel
+
+-- No return value: the click goes on as it is (the main action, on release).
+-- false: nothing is used. "slotN": the button's attributes for flyout slot N.
+local WHEEL_CLICK = [[
+	if button ~= "LeftButton" then
+		return
+	end
+	local fly = self:GetFrameRef("fly")
+	if down then
+		-- the mouse over the button: a click on it, not its key
+		if not self:GetAttribute("fpwheel") or not self:IsVisible() or self:GetMousePosition() then
+			if self:GetAttribute("fpopen") then
+				-- still open: its key was never seen let go
+				self:SetAttribute("fpopen", nil)
+				fly:Hide()
+				owner:ClearBindings()
+			end
+			return
+		end
+		if openFly and openFly ~= fly then
+			openFly:Hide()
+		end
+		openFly, used = fly, nil
+		self:SetAttribute("fpopen", 1)
+		pressX, pressY = owner:GetMousePosition()
+		fly:ClearAllPoints()
+		fly:SetPoint("BOTTOM", "$cursor", "BOTTOMLEFT", 0, -self:GetAttribute("fpbelow"))
+		fly:Show()
+		-- keys 1 to 6 use the slots while it is open
+		owner:ClearBindings()
+		for k = 1, self:GetAttribute("fpwheel") do
+			owner:SetBindingClick(true, "" .. k, self:GetAttribute("fpname" .. k), "LeftButton")
+		end
+		return
+	end
+	if not self:GetAttribute("fpopen") then
+		return
+	end
+	local shown = fly:IsShown()
+	local x, y = self:GetFrameRef("area"):GetMousePosition()
+	fly:Hide()
+	self:SetAttribute("fpopen", nil)
+	if openFly ~= fly then
+		-- another button's wheel took its place, and has the keys now
+		return false
+	end
+	owner:ClearBindings()
+	-- a slot was used already, with its key or a click: nothing more
+	if used or not shown or not x then
+		return false
+	end
+	-- a tap, the mouse still where it was: the main action, even when the
+	-- screen's edge pushed the wheel away from the mouse
+	local nowX, nowY = owner:GetMousePosition()
+	if pressX and nowX then
+		local mx, my = (nowX - pressX) * owner:GetWidth(), (nowY - pressY) * owner:GetHeight()
+		if mx * mx + my * my <= 25 then
+			return
+		end
+	end
+	local size = self:GetAttribute("fparea")
+	x, y = (x - 0.5) * size, (y - 0.5) * size
+	local dist = (x * x + y * y) ^ 0.5
+	if dist <= self:GetAttribute("fpdead") then
+		return
+	end
+	local best, bestDot
+	for k = 1, self:GetAttribute("fpwheel") do
+		local dot = x * self:GetAttribute("fpx" .. k) + y * self:GetAttribute("fpy" .. k)
+		if not bestDot or dot > bestDot then
+			best, bestDot = k, dot
+		end
+	end
+	if best and bestDot >= self:GetAttribute("fpcos") * dist then
+		return "slot" .. self:GetAttribute("fpslot" .. best)
+	end
+	return false
+]]
+
+-- on the slots: one was used while the wheel is open
+local SLOT_CLICK = [[
+	used = true
+]]
+
+-- Rings only: they are textures, free to change in combat.
+local tracker = CreateFrame("Frame")
+tracker:Hide()
+
+local function RingChoice(fly, choice, state)
+	local b = type(choice) == "table" and choice or (choice == "center" and fly.center)
+	if b then
+		ns.SetRing(b, state)
+	end
+end
+
+local function TrackChoice(fly, choice)
+	if choice ~= fly.choice then
+		RingChoice(fly, fly.choice, "default")
+		RingChoice(fly, choice, "selected")
+		fly.choice = choice
+	end
+end
+
+-- the numbers on the slots, on or off
+local function SlotKeys(fly, on)
+	local n = 0
+	for _, fb in ipairs(fly.visible or {}) do
+		local hk = fb.fpHotKey
+		if fb.fpAction then
+			n = n + 1
+		end
+		if hk then
+			hk:SetText(on and fb.fpAction and tostring(n) or "")
+			hk:SetShown(on and fb.fpAction ~= nil)
+		end
+	end
+end
+
+local wheelHeader
+
+local function CursorAt()
+	local x, y = GetCursorPosition()
+	local s = UIParent:GetEffectiveScale()
+	return x / s, y / s
+end
+
+-- The wheel works from the moment the key goes down, but shows a bit later
+-- (setting "wheelDelay"), so a quick tap doesn't flash it. Only its opacity:
+-- free to change in combat. Until then: no sound and no tooltips.
+local function Reveal(main)
+	local fly = main.fpFlyout
+	if fly.revealed then
+		return
+	end
+	fly.revealed = true
+	fly:SetAlpha(1)
+	ns.PlayFlyoutSound(true)
+	ns.UpdateArrow(main)
+	-- the slot already under the mouse
+	if fly.center:IsMouseOver() then
+		ns.ShowTooltip(fly.center)
+	end
+end
+
+local function WheelShown(main)
+	local fly = main.fpFlyout
+	if not main:GetAttribute("fpopen") then
+		return
+	end
+	fly.how, fly.used = "wheel", nil
+	for f = 1, ns.MAX_FLY do
+		ns.UpdateButton(fly.buttons[f])
+	end
+	ns.UpdateButton(fly.center)
+	SlotKeys(fly, true)
+	tracker.main = main
+	tracker.x, tracker.y = CursorAt()
+	tracker:Show()
+	ns.UpdateStrip(main)
+	local delay = (tonumber(ns.Behavior().wheelDelay) or 0) / 1000
+	tracker.showAt = GetTime() + delay
+	fly.revealed = nil
+	if delay > 0 then
+		fly:SetAlpha(0)
+	else
+		Reveal(main)
+	end
+end
+
+local function WheelHidden(main)
+	local fly = main.fpFlyout
+	-- hidden with the whole bar: still open, as far as the flyout goes
+	if fly.how ~= "wheel" or fly:IsShown() then
+		return
+	end
+	fly.how = nil
+	if tracker.main == main then
+		tracker:Hide()
+	end
+	TrackChoice(fly, nil)
+	SlotKeys(fly, false)
+	-- closed by our own code (out of combat): keys 1 to 6 go back
+	if not InCombatLockdown() then
+		ClearOverrideBindings(wheelHeader)
+	end
+	fly:SetAlpha(1)
+	if fly.revealed then
+		ns.PlayFlyoutSound(false)
+	end
+	ns.UpdateStrip(main)
+	ns.UpdateArrow(main)
+end
+
+tracker:SetScript("OnUpdate", function(self)
+	local main = self.main
+	if not main.fpFlyout:IsShown() then
+		-- let go while the bar was hidden: no OnHide came
+		WheelHidden(main)
+		return
+	end
+	if GetTime() >= self.showAt then
+		Reveal(main)
+	end
+	-- a slot was used with its key (or a click): the mouse no longer picks
+	if main.fpFlyout.used then
+		TrackChoice(main.fpFlyout, nil)
+		return
+	end
+	-- not moved yet: the middle, as in the secure code
+	local x, y = CursorAt()
+	local dx, dy = x - self.x, y - self.y
+	local choice = dx * dx + dy * dy <= 25 and "center" or WheelChoice(main)
+	if choice ~= "center" then
+		-- the mouse is picking: seen at once
+		Reveal(main)
+	end
+	TrackChoice(main.fpFlyout, choice)
+end)
+
+local function WrapWheel(main)
+	if main.fpWrapped then
+		return
+	end
+	main.fpWrapped = true
+	if not wheelHeader then
+		-- as big as the screen: the secure code reads the mouse against it
+		wheelHeader = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+		wheelHeader:SetAllPoints(UIParent)
+	end
+	local fly = main.fpFlyout
+	local area = CreateFrame("Frame", nil, fly, "SecureHandlerBaseTemplate")
+	area:SetSize(AREA, AREA)
+	area:SetPoint("CENTER", fly.center, "CENTER")
+	SecureHandlerSetFrameRef(main, "fly", fly)
+	SecureHandlerSetFrameRef(main, "area", area)
+	SecureHandlerWrapScript(main, "OnClick", wheelHeader, WHEEL_CLICK)
+	for _, fb in ipairs(fly.buttons) do
+		SecureHandlerWrapScript(fb, "OnClick", wheelHeader, SLOT_CLICK)
+	end
+	SecureHandlerWrapScript(fly.center, "OnClick", wheelHeader, SLOT_CLICK)
+	fly:SetScript("OnShow", function()
+		WheelShown(main)
+	end)
+	fly:SetScript("OnHide", function()
+		WheelHidden(main)
+	end)
+end
+
+-- Out of combat: lays the closed wheel out and leaves on the button all the
+-- secure code needs. Runs on each press, and right before combat starts.
+function ns.PrepareWheel(main)
+	if InCombatLockdown() then
+		return
+	end
+	local fly = main.fpFlyout
+	if not ns.Behavior().instant or main.fpDisabled or ns.inEditMode or ns.CursorAction()
+		or not HasFlyContent(main.fpIndex) then
+		main:SetAttribute("fpwheel", nil)
+		return
+	end
+	if fly:IsShown() then
+		if fly.how == "wheel" then
+			return
+		end
+		ns.CloseFlyout(main)
+	end
+	WrapWheel(main)
+	fly.useWheel, fly.at = true, nil
+	ns.LayoutFlyout(main)
+	local size = ns.SIZE
+	local n = 0
+	for _, fb in ipairs(fly.visible) do
+		if fb.fpAction then
+			n = n + 1
+			local rad = math.rad(fb.fpAngle)
+			main:SetAttribute("fpx" .. n, math.cos(rad))
+			main:SetAttribute("fpy" .. n, math.sin(rad))
+			main:SetAttribute("fpslot" .. n, fb.fpFly)
+			main:SetAttribute("fpname" .. n, fb:GetName())
+		end
+	end
+	for f = 1, ns.MAX_FLY do
+		ns.SetActionAttributes(main, "-slot" .. f, fly.buttons[f].fpAction)
+	end
+	-- the same limits as WheelChoice, which lights the slots up
+	main:SetAttribute("fpcos", math.cos(math.rad(math.min(180, (fly.step or 60) * 0.75))))
+	main:SetAttribute("fpdead", size * CENTER_SCALE * 0.6)
+	main:SetAttribute("fpbelow", WheelBelow(size))
+	main:SetAttribute("fparea", AREA)
+	main:SetAttribute("fpwheel", n)
+end
+
+function ns.PrepareWheels()
+	for i = 1, ns.MAX_BUTTONS do
+		ns.PrepareWheel(mains[i])
 	end
 end
 
@@ -756,6 +1066,7 @@ function DoApplyLayout()
 		ns.ApplyBagLayout(bar, mains, slots, pos)
 		ns.ApplyArt(bar, mains)
 		ns.ApplyVisibility()
+		ns.PrepareWheels()
 		ns.UpdateArrows()
 		ns.RequestUpdate()
 		return
@@ -805,6 +1116,7 @@ function DoApplyLayout()
 	end
 	ns.ApplyArt(bar, mains)
 	ns.ApplyVisibility()
+	ns.PrepareWheels()
 	ns.UpdateArrows()
 	ns.RequestUpdate()
 end
@@ -1018,6 +1330,7 @@ end
 local function Suppress(self)
 	self.fpSuppress = true
 	self:SetAttribute("*type1", nil)
+	self:SetAttribute("fpwheel", nil)
 	-- safety net in case the button up never reaches us
 	C_Timer.After(1, function()
 		if self.fpSuppress and not InCombatLockdown() then
@@ -1050,11 +1363,15 @@ local function OnEnter(self)
 		self:QuickKeybindButtonOnEnter()
 		return
 	end
-	ns.ShowTooltip(self)
+	-- (none while the wheel is still unseen)
+	if main.fpFlyout.how ~= "wheel" or main.fpFlyout.revealed then
+		ns.ShowTooltip(self)
+	end
 	KeepOpen(main)
 	ns.TouchSticky(main)
 	-- a wheel slot under the mouse: its ring lights up
-	if self ~= main and main.fpFlyout.wheel and main.fpFlyout.choice ~= self then
+	if self ~= main and main.fpFlyout.wheel and main.fpFlyout.choice ~= self
+		and not (main.fpFlyout.how == "wheel" and main.fpFlyout.used) then
 		ns.SetRing(self, "focus")
 	end
 	if self == main then
@@ -1105,13 +1422,23 @@ local function PreClick(self, button, down)
 		Defer(self)
 		return
 	end
-	if self.fpIsMain and HandleHold(self, down) then
+	if self.fpIsMain and ns.Behavior().instant then
+		-- the secure click, right after this, opens the wheel
+		if down and not self:IsMouseOver() then
+			ns.PrepareWheel(self)
+		end
+	elseif self.fpIsMain and HandleHold(self, down) then
 		Suppress(self)
 	end
 end
 
 local function PostClick(self, button, down)
 	ns.UpdateChecked(self)
+	-- as the secure code has it (SLOT_CLICK)
+	if not self.fpIsMain and button == "LeftButton" and mains[self.fpIndex].fpFlyout.how == "wheel" then
+		mains[self.fpIndex].fpFlyout.used = true
+		ns.SetRing(self, "default")
+	end
 	if down and self.fpIsMain and self.QuickKeybindButtonOnClick and ns.InQuickKeybind() then
 		self:QuickKeybindButtonOnClick(button, down)
 	end
@@ -1139,7 +1466,10 @@ local function PostClick(self, button, down)
 		end
 	elseif button == "LeftButton" then
 		local fly = main.fpFlyout
-		if fly.how ~= "key" then
+		if fly.how == "wheel" then
+			-- open until its key is let go, as in combat
+			return
+		elseif fly.how ~= "key" then
 			ns.CloseFlyout(main)
 		elseif self.fpMouseClick and ns.Behavior().holdMode == "STICKY" then
 			-- opened by a key: keys 1 to 6 keep it open, a mouse click closes it
@@ -1288,6 +1618,7 @@ function ns.LoadActions()
 		main.fpFlyout.center.fpAction = entry.action
 		ns.ApplyAttributes(main.fpFlyout.center)
 	end
+	ns.PrepareWheels()
 	ns.UpdateHotkeys()
 	ns.UpdateArrows()
 	ns.RequestUpdate()
@@ -1312,7 +1643,13 @@ local handlers = {}
 
 function handlers.PLAYER_REGEN_DISABLED()
 	-- Last moment before the lockdown: flyouts are secure, close them now.
-	ns.CloseAll()
+	-- An instant wheel stays: letting go of its key closes it in combat too.
+	for i = 1, ns.MAX_BUTTONS do
+		if mains[i].fpFlyout.how ~= "wheel" then
+			ns.CloseFlyout(mains[i])
+		end
+	end
+	ns.PrepareWheels()
 end
 
 function handlers.PLAYER_REGEN_ENABLED()
@@ -1331,7 +1668,9 @@ function handlers.PLAYER_REGEN_ENABLED()
 			end
 			ns.ApplyAttributes(mains[i].fpFlyout.center)
 		end
+		ns.PrepareWheels()
 	end
+	ns.UpdateArrows()
 	ns.RequestUpdate()
 end
 
@@ -1341,6 +1680,7 @@ function handlers.PLAYER_ENTERING_WORLD()
 		ns.ApplyLayout()
 	end
 	ns.UpdateHotkeys()
+	ns.UpdateArrows() -- the bar's half of the screen is known by now
 	ns.RequestUpdate()
 end
 

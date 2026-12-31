@@ -9,20 +9,22 @@ two clicks:
   SetGo! layout of its own, so your account's layout slots are left alone),
   the action bars it shows and the UI elements it switches on (cooldown
   manager, resource display, damage meter, swing timer);
-- the **modules** it switches on, with their options;
-- your **character settings**, **keybinds** and **bar slots**. Each one is
-  either **Global** (one set shared by every profile that uses it; for the
-  action bars, Blizzard's own behaviour) or the profile's own. Changes you
-  make in the game are saved into whichever set the profile uses. Action
-  bars are kept per character and specialization.
+- which **modules** it switches off;
+- your **character settings**, either **Global** (one set shared by every
+  profile that uses it) or the profile's own;
+- its own **keybinds** and **bar slots**. Changes you make in the game are
+  saved into the profile. Action bars are kept per character and
+  specialization.
+
+The modules' options and the UI Tweaks are kept for each Edit Mode layout.
 
 Profiles can be exported as text and imported on another account (layout,
-what it shows and modules; settings, keybinds and bar slots stay with you).
+and what it shows; settings, keybinds and bar slots stay with you).
 A guide makes the first profile, from scratch or from one of the presets
 that come with SetGo!, and a short tour shows what each part does.
 
-The **Quick Menu** opens from the minimap button: nameplates, NPC names,
-volume and Quiet!, which hides the world channels from the chat.
+The **Quick Menu** opens from the minimap button: profiles, equipment sets,
+nameplates, NPC names and volume.
 
 ## Modules
 
@@ -32,9 +34,9 @@ SetGo!, not in the game's addon list.
 | Module | What it does |
 | --- | --- |
 | **Fetch!** | A bar of up to 12 buttons, each with a six slot flyout for spells, items and macros. It can sit right on top of the bag bar. |
-| **Look!** | A key turns the mouse into camera control, with a dot in the middle of the screen and soft targeting, like an action game. |
 | **Speak!** | A cleaner chat in the style of the new interface: Blizzard fonts, fading tabs and one settings button. |
 | **Hide!** | Hides Blizzard frames like a macro: always, or only when (or except when) you are in combat, mounted, holding a key and more. |
+| **BlessYou!** | One button for your buffs: what you're missing, what your group is missing, and a buff back for whoever buffs you. |
 
 ## Install
 

@@ -19,7 +19,7 @@ local Try = ns.Try
 local T = {
 	TITLE = "UI Tweaks",
 	DESC = "Experimental changes to Blizzard's interface. The same for every profile and character.",
-	NOTE = "The same for every profile and character on this account. The bars' art, the XP bar's width and the game menu's style go with the Edit Mode layout in use.",
+	NOTE = "Each Edit Mode layout has its own: changing layout puts its own on. A new layout starts as the one in use.",
 	LOOT = "Loot",
 	SPARKLES = "Quest item sparkles",
 	SPARKLES_DESC = "Quest items on the ground always show the game's loot sparkle, even after a graphics preset turns it off. Switching it off takes effect after restarting the game (/reload is not enough). Forever Loot Sparkles does the same: you don't need both.",
@@ -27,28 +27,41 @@ local T = {
 	SPARKLES_RESTART = "Restart the game to remove the quest item sparkles. /reload is not enough.",
 	BARS = "Action bars",
 	BARS_NOTE = "Action bar 1's art on other bars: the frame around the bar, the slot behind each button and, at the smallest padding, the dividers.",
-	LAYOUT_NOW = "The bars' art, the XP bar's width and the game menu's style are kept for the Edit Mode layout in use: %s.",
+	LAYOUT_NOW = "Kept for the Edit Mode layout in use: %s.",
 	BAR = "Action Bar %d",
 	BAR_DESC = "Draws action bar 1's art on this bar.",
 	XP = "Experience bar",
-	XP_BETTER = "Better XP bar",
-	XP_BETTER_DESC = "The experience and reputation bars with the options below. Off: as Blizzard has them.",
+	XP_BETTER = "SetGo! XP Bar",
+	XP_BETTER_DESC = "SetGo!'s own experience and reputation bar, instead of Blizzard's. Its options are in Edit Mode: click the bar there.",
 	XP_WIDTH = "Width",
-	XP_WIDTH_DESC = "How wide the bars are, from 80% to 100% of Blizzard's width, in 1% steps; the dividers follow. Edit Mode's Size still changes their scale.",
+	XP_WIDTH_DESC = "How wide the bar is, against Blizzard's. The dividers follow.",
+	XP_LEFT = "%s to the next level",
+	XP_RESTED = "Rested: %s (%d%%)",
+	XP_SWITCH = "Right click: experience or reputation",
+	XP_OPENREP = "Shift-click: open Reputation",
+	SIZE = "Size",
+	VERTICAL = "Vertical",
 	XP_UNIFIED = "Unified Bar",
 	XP_UNIFIED_DESC = "While you track a reputation, one bar instead of two: right click it to switch between experience and reputation. It starts on experience every time you log in.",
 	MINIMAP = "Minimap",
-	MICRO = "Game menu",
+	MICRO = "SetGo! Menu",
+	MICRO_HEAD = "Game menu",
+	TOASTS = "SetGo! Toasts",
+	TOASTS_DESC = "Blizzard's pop-ups for loot, achievements and the like, and the loot roll windows, where you want them. Their options are in Edit Mode: click the example there.",
+	TOASTS_GROW = "Growth Direction",
+	TOASTS_UP = "Up",
+	TOASTS_DOWN = "Down",
+	TOASTS_COMBAT = "Hide in Combat",
+	TOASTS_COMBAT_DESC = "Pop-ups wait for the end of combat. Loot rolls still show, as they have a time limit.",
 	MICRO_STYLE = "Style",
-	MICRO_DEFAULT = "Default",
-	MICRO_SIMPLE = "Simplified",
+	MICRO_SIMPLE = "Default Simplified",
 	MICRO_MONO = "Minimal Monochrome",
 	MICRO_COLOR = "Minimal Colored",
 	MICRO_PAD = "Spacing",
 	MICRO_FADE = "Fade Icons",
-	MICRO_FADE_DESC = "With a Minimal style: the icons at half opacity, as when the Esc menu is open, and in full while the mouse is over one.",
-	MICRO_PAD_DESC = "Extra room between the buttons, in pixels. 0: as Blizzard has it. Not used with Default.",
-	MICRO_DESC = "The small bar with the Character, Professions and other buttons. Default: as Blizzard has it. Simplified: the same buttons, without the bar's frame and background. Minimal: also without the buttons' art, each shows a simple icon instead, in grey (Monochrome) or in colour (Colored), lit up while the mouse is over it. Kept for the Edit Mode layout in use.",
+	MICRO_FADE_DESC = "The icons at half opacity, as when the Esc menu is open, and in full while the mouse is over one.",
+	MICRO_PAD_DESC = "Extra room between the buttons, in pixels.",
+	MICRO_DESC = "SetGo!'s own bar with the Character, Professions and other buttons, instead of Blizzard's. Its options are in Edit Mode: click the bar there.",
 	TRACK = "SetGo! Tracker",
 	BARS_LABEL = "Bar 1's art on",
 	BARS_NONE = "None",
@@ -112,6 +125,18 @@ local T = {
 	DMRESET_DESC = "A button next to the damage meter's session menu that clears every session (current and overall).",
 	DMRESET_TITLE = "Reset",
 	DMRESET_HINT = "Clears every session: current and overall.",
+	DMTITLE = "Fade Out",
+	DMTITLE_DESC = "The damage meter's title bar, its buttons and the background show only while the mouse is over the window. The bars stay.",
+	DMSTRETCH = "Stretch Handle",
+	DMSTRETCH_DESC = "With the mouse over the damage meter, a small arrow at its edge: drag it to see more bars. The window goes back to its size when you let go. It stretches up or, on the upper half of the screen, down. Not in combat.",
+	DMGROW = "Growth Direction",
+	DMGROW_DESC = "Where the bars start: at the top, going down, or at the bottom, going up.",
+	DMGROW_DOWN = "Down",
+	DMGROW_UP = "Up",
+	DMORDER = "Order",
+	DMORDER_DESC = "Which bar comes first, from where they start. With more bars than fit, the highest are still the ones shown.",
+	DMORDER_HIGH = "Descending",
+	DMORDER_LOW = "Ascending",
 }
 if GetLocale() == "ptBR" then
 	T.DAMAGE = "Medidor de dano"
@@ -119,8 +144,20 @@ if GetLocale() == "ptBR" then
 	T.DMRESET_DESC = "Um botão ao lado do menu de sessões do medidor de dano que apaga todas as sessões (a actual e a total)."
 	T.DMRESET_TITLE = "Reset"
 	T.DMRESET_HINT = "Apaga todas as sessões: a actual e a total."
+	T.DMTITLE = "Desvanecer"
+	T.DMTITLE_DESC = "A barra de título do medidor de dano, os botões dela e o fundo só aparecem com o rato por cima da janela. As linhas ficam."
+	T.DMSTRETCH = "Pega para esticar"
+	T.DMSTRETCH_DESC = "Com o rato por cima do medidor de dano, uma setinha na borda: arrasta-a para veres mais linhas. A janela volta ao tamanho dela quando largas. Estica para cima ou, na metade de cima do ecrã, para baixo. Não funciona em combate."
+	T.DMGROW = "Direcção de crescimento"
+	T.DMGROW_DESC = "Onde começam as linhas: em cima, a descer, ou em baixo, a subir."
+	T.DMGROW_DOWN = "Para baixo"
+	T.DMGROW_UP = "Para cima"
+	T.DMORDER = "Ordem"
+	T.DMORDER_DESC = "Que linha vem primeiro, a contar de onde começam. Com mais linhas do que cabem, continuam a ver-se as mais altas."
+	T.DMORDER_HIGH = "Descendente"
+	T.DMORDER_LOW = "Ascendente"
 	T.DESC = "Alterações experimentais à interface da Blizzard. Iguais em todos os perfis e personagens."
-	T.NOTE = "Iguais em todos os perfis e personagens desta conta. A arte das barras, a largura da barra de XP e o estilo do menu do jogo vão com o layout do Edit Mode em uso."
+	T.NOTE = "Cada layout do Edit Mode tem os seus: ao mudares de layout entram os desse. Um layout novo começa igual ao que está em uso."
 	T.LOOT = "Saque"
 	T.SPARKLES = "Brilho nos objectos de missão"
 	T.SPARKLES_DESC = "Os objectos de missão no chão mostram sempre o brilho de saque do jogo, mesmo depois de um preset de gráficos o desligar. Desligar só faz efeito depois de reiniciar o jogo (/reload não chega). O Forever Loot Sparkles faz o mesmo: não precisas dos dois."
@@ -128,28 +165,41 @@ if GetLocale() == "ptBR" then
 	T.SPARKLES_RESTART = "Reinicia o jogo para tirar o brilho dos objectos de missão. /reload não chega."
 	T.BARS = "Barras de acção"
 	T.BARS_NOTE = "A arte da barra de acção 1 noutras barras: a moldura à volta da barra, o fundo de cada botão e, com o espaçamento mínimo, os separadores."
-	T.LAYOUT_NOW = "A arte das barras, a largura da barra de XP e o estilo do menu do jogo ficam guardados para o layout do Edit Mode em uso: %s."
+	T.LAYOUT_NOW = "Guardado para o layout do Edit Mode em uso: %s."
 	T.BAR = "Barra de acção %d"
 	T.BAR_DESC = "Desenha a arte da barra de acção 1 nesta barra."
 	T.XP = "Barra de experiência"
-	T.XP_BETTER = "Better XP bar"
-	T.XP_BETTER_DESC = "As barras de experiência e de reputação com as opções abaixo. Desligada: como a Blizzard as tem."
+	T.XP_BETTER = "SetGo! XP Bar"
+	T.XP_BETTER_DESC = "Uma barra de experiência e reputação do SetGo!, em vez da da Blizzard. As opções estão no Edit Mode: clica lá na barra."
 	T.XP_WIDTH = "Largura"
-	T.XP_WIDTH_DESC = "A largura das barras, de 80% a 100% da largura da Blizzard, em passos de 1%; os tracinhos acompanham. O Tamanho do Edit Mode continua a mudar a escala."
+	T.XP_WIDTH_DESC = "A largura da barra, em relação à da Blizzard. Os tracinhos acompanham."
+	T.XP_LEFT = "Faltam %s para o próximo nível"
+	T.XP_RESTED = "Descansado: %s (%d%%)"
+	T.XP_SWITCH = "Clique direito: experiência ou reputação"
+	T.XP_OPENREP = "Shift+clique: abrir a Reputação"
+	T.SIZE = "Tamanho"
+	T.VERTICAL = "Vertical"
 	T.XP_UNIFIED = "Unified Bar"
 	T.XP_UNIFIED_DESC = "Enquanto segues uma reputação, uma barra em vez de duas: clique direito para trocar entre experiência e reputação. Começa sempre na experiência quando entras no jogo."
 	T.MINIMAP = "Minimapa"
-	T.MICRO = "Menu do jogo"
+	T.MICRO = "SetGo! Menu"
+	T.MICRO_HEAD = "Menu do jogo"
+	T.TOASTS = "SetGo! Toasts"
+	T.TOASTS_DESC = "Os avisos da Blizzard de loot, achievements e afins, e as janelas de roll, onde quiseres. As opções estão no Edit Mode: clica lá no exemplo."
+	T.TOASTS_GROW = "Direcção de crescimento"
+	T.TOASTS_UP = "Para cima"
+	T.TOASTS_DOWN = "Para baixo"
+	T.TOASTS_COMBAT = "Esconder em combate"
+	T.TOASTS_COMBAT_DESC = "Os avisos esperam pelo fim do combate. As janelas de roll continuam a aparecer, porque têm tempo limite."
 	T.MICRO_STYLE = "Estilo"
-	T.MICRO_DEFAULT = "Padrão"
-	T.MICRO_SIMPLE = "Simplificado"
+	T.MICRO_SIMPLE = "Default simplificado"
 	T.MICRO_MONO = "Minimal monocromático"
 	T.MICRO_COLOR = "Minimal a cores"
 	T.MICRO_PAD = "Espaçamento"
 	T.MICRO_FADE = "Ícones esbatidos"
-	T.MICRO_FADE_DESC = "Com um estilo Minimal: os ícones a meia opacidade, como quando o menu do Esc está aberto, e a cheio com o rato por cima de um."
-	T.MICRO_PAD_DESC = "Espaço a mais entre os botões, em píxeis. 0: como a Blizzard o tem. Não se usa com o Padrão."
-	T.MICRO_DESC = "A barra pequena com os botões Personagem, Profissões e os outros. Padrão: como a Blizzard o tem. Simplificado: os mesmos botões, sem a moldura e o fundo da barra. Minimal: também sem a arte dos botões, cada um mostra um ícone simples, a cinzento (monocromático) ou a cores, que se acende com o rato por cima. Fica guardado para o layout do Edit Mode em uso."
+	T.MICRO_FADE_DESC = "Os ícones a meia opacidade, como quando o menu do Esc está aberto, e a cheio com o rato por cima de um."
+	T.MICRO_PAD_DESC = "Espaço a mais entre os botões, em píxeis."
+	T.MICRO_DESC = "Uma barra do SetGo! com os botões Personagem, Profissões e os outros, em vez da da Blizzard. As opções estão no Edit Mode: clica lá na barra."
 	T.TRACK = "SetGo! Tracker"
 	T.BARS_LABEL = "Arte da barra 1 em"
 	T.BARS_NONE = "Nenhuma"
@@ -220,50 +270,55 @@ ns.TWEAKS_ICON = "Interface\\Icons\\INV_Misc_Wrench_01"
 -- the messages SetGo!'s settings can switch off (Settings.lua)
 ns.TWEAK_MESSAGES = { T.TRACK_AT }
 
--- The tweaks are the account's: one set for every profile and character
--- (SetGoDB.tweakAll), outside the profiles. Two go with the Edit Mode layout
--- in use instead (SetGoDB.tweakLayouts[layout]): which bars have art, and
--- the XP bar's width. A layout without its own yet reads the template
--- (tweakLayouts.default), and gets its own copy the first time one changes.
---   Before (build 85 and older): SetGoDB.tweaks[profile id], one set per
---   profile. Moved once (Migrate): the profile in use gives both.
+-- The tweaks go with the Edit Mode layout in use: one set per layout
+-- (SetGoDB.tweakLayouts[layout]). A layout without its own yet reads the
+-- template (tweakLayouts.default), and gets its own copy the first time one
+-- changes. LayoutOptions.lua follows the layout and puts them on.
+--   Before (build 87 and older): most were the account's
+--   (SetGoDB.tweakAll), and only the bars' art, the XP bar's width and the
+--   game menu's style were per layout. Moved once (Migrate): every layout
+--   gets the account's.
+--   Build 85 and older: SetGoDB.tweaks[profile id], one set per profile; the
+--   profile in use gives both.
 
 -- (in a block: its helpers stay here)
-local LayoutKey, Store
+local LayoutKey, KeyOf, Migrate, Store
 local layoutCache = {} -- key, stamp: the active layout's key, read once per frame
 do
 
--- the ones kept per layout
+-- the ones that already were per layout in build 87
 local function LayoutVar(var)
 	return var == "SETGO_TWEAK_XPBAR_WIDTH" or var == "SETGO_TWEAK_MICROMENU" or var == "SETGO_TWEAK_MICROPAD"
 		or var == "SETGO_TWEAK_MICROFADE"
 		or var:find("^SETGO_TWEAK_BARART_") ~= nil
 end
 
--- the active Edit Mode layout: "preset:2" or "layout:<name>", read again
--- once per frame at most
+-- a layout's key: "preset:2" or "layout:<name>" (l: from ns.GetLayouts)
+function KeyOf(l)
+	return l.preset and ("preset:" .. l.index) or ("layout:" .. tostring(l.name))
+end
+
+-- The active Edit Mode layout's key, read again once a second at most, and
+-- whether the game said so. It can't always (loading screens): then it is the
+-- last one this character had, never the template's.
 function LayoutKey()
-	-- Edit Mode open: the one it opened on (meanwhile the game may report
-	-- another, and the tweaks went back to the default ones)
-	if layoutCache.frozen then
-		return layoutCache.frozen
-	end
 	local now = GetTime()
-	if layoutCache.key and layoutCache.stamp == now then
-		return layoutCache.key
+	if layoutCache.key and layoutCache.stamp and now - layoutCache.stamp < 1 then
+		return layoutCache.key, true
 	end
-	local key = "none"
 	if ns.GetLayouts then
 		local list, active = ns.GetLayouts()
 		for _, l in ipairs(list) do
 			if l.index == active then
-				key = l.preset and ("preset:" .. l.index) or ("layout:" .. tostring(l.name))
-				break
+				layoutCache.key, layoutCache.stamp = KeyOf(l), now
+				if ns.charDB then
+					ns.charDB.layoutKey = layoutCache.key
+				end
+				return layoutCache.key, true
 			end
 		end
 	end
-	layoutCache.key, layoutCache.stamp = key, now
-	return key
+	return layoutCache.key or (ns.charDB and ns.charDB.layoutKey) or "none", false
 end
 
 -- the active layout's name as the player sees it (the page's note)
@@ -283,15 +338,36 @@ end
 local function Copy(t)
 	local out = {}
 	for k, v in pairs(type(t) == "table" and t or {}) do
-		out[k] = v
+		out[k] = type(v) == "table" and Copy(v) or v
 	end
 	return out
 end
 
+-- once: the account's tweaks go into every layout's own set
+local function ToLayouts()
+	if ns.db.tweaksPerLayout then
+		return
+	end
+	local layouts = type(ns.db.tweakLayouts) == "table" and ns.db.tweakLayouts or {}
+	ns.db.tweakLayouts = layouts
+	layouts.default = type(layouts.default) == "table" and layouts.default or {}
+	for _, t in pairs(layouts) do
+		if type(t) == "table" then
+			for var, v in pairs(ns.db.tweakAll or {}) do
+				if t[var] == nil and not LayoutVar(var) then
+					t[var] = type(v) == "table" and Copy(v) or v
+				end
+			end
+		end
+	end
+	ns.db.tweaksPerLayout = true
+end
+
 -- once: the profile in use's tweaks become everyone's, and its art and XP
 -- width every layout's (through the template)
-local function Migrate()
+function Migrate()
 	if ns.db.tweakAll then
+		ToLayouts()
 		return
 	end
 	local all, layout = {}, {}
@@ -316,14 +392,13 @@ local function Migrate()
 	ns.db.tweakAll = all
 	ns.db.tweakLayouts = { default = layout }
 	ns.db.tweaks = nil
+	ns.db.tweaksPerLayout = nil
+	ToLayouts()
 end
 
 -- where a tweak is kept; write: the layout's own copy (made if needed)
-function Store(var, write)
+function Store(_, write)
 	Migrate()
-	if not LayoutVar(var) then
-		return ns.db.tweakAll
-	end
 	local layouts = ns.db.tweakLayouts
 	if type(layouts) ~= "table" then
 		layouts = { default = {} }
@@ -331,8 +406,9 @@ function Store(var, write)
 	end
 	local key = LayoutKey()
 	if type(layouts[key]) ~= "table" then
-		if not write then
-			return layouts.default or {}
+		layouts.default = layouts.default or {}
+		if not write or key == "none" then
+			return layouts.default
 		end
 		layouts[key] = Copy(layouts.default)
 	end
@@ -341,10 +417,10 @@ end
 
 end -- the storage's block
 
--- the account's tweaks, for the ones kept in another file
--- (MinimapButtons.lua)
-function ns.TweaksStore()
-	return Store("SETGO_TWEAK")
+-- the layout's tweaks, for the ones kept in another file
+-- (MinimapButtons.lua); write: see Store
+function ns.TweaksStore(write)
+	return Store("SETGO_TWEAK", write)
 end
 
 local function On(var)
@@ -368,7 +444,7 @@ end
 
 -- shared with the other UI Tweaks files, loaded after this one
 ns.TW = {
-	T = T, LayoutKey = LayoutKey, Store = Store, layoutCache = layoutCache,
+	T = T, LayoutKey = LayoutKey, KeyOf = KeyOf, Migrate = Migrate, Store = Store, layoutCache = layoutCache,
 	On = On, Keep = Keep, Value = Value, KeepValue = KeepValue,
 	-- a Tweak that had to wait for combat to end: all of them again then
 	pendingCombat = false,

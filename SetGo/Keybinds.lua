@@ -229,6 +229,9 @@ end
 -- limit to themselves (together with the rest of the profile, in one click,
 -- they ran past it and the game froze). In combat, once it ends. The last
 -- one asked for wins.
+-- A reload that comes first (most profiles bring one, in the same click)
+-- would lose them: the character remembers whose keys are still to go on
+-- (SetGoCharDB.pendingKeys) and they go on after it (ns.ResumeKeys).
 local keysWait, keysPending
 local function KeysNow()
 	local keys = keysPending
@@ -249,12 +252,15 @@ local function KeysNow()
 			ns.Refresh()
 		end
 	end
+	ns.charDB.pendingKeys = nil
 end
 
-function ns.ApplyKeysLater(keys)
+-- id: the profile they are of
+function ns.ApplyKeysLater(keys, id)
 	if type(keys) ~= "table" then
 		return
 	end
+	ns.charDB.pendingKeys = id
 	keysPending = ns.CopyKeys(keys)
 	if not keysWait then
 		keysWait = CreateFrame("Frame")
@@ -266,6 +272,22 @@ function ns.ApplyKeysLater(keys)
 	C_Timer.After(0, function()
 		ns.Try(KeysNow)
 	end)
+end
+
+-- after a login or a reload: the keys the reload got ahead of
+function ns.ResumeKeys()
+	local id = ns.charDB and ns.charDB.pendingKeys
+	if not id then
+		return
+	end
+	local name = ns.ActivePreset()
+	local p = name and ns.db.profiles[name]
+	local keys = type(p) == "table" and p.id == id and ns.KeysHolder(p).keys
+	if type(keys) == "table" then
+		ns.ApplyKeysLater(keys, id)
+	else
+		ns.charDB.pendingKeys = nil
+	end
 end
 
 -- Key bindings saved: what changed goes into the set the profile in use
@@ -349,9 +371,10 @@ end
 -- at login, once the bindings are loaded
 function ns.WatchKeys()
 	baseline = Current()
-	if ns.db and ns.db.shared and not ns.db.shared.keys then
-		ns.StoreKeys(ns.db.shared)
-	end
+	-- once the addons' own buttons are there to be bound
+	C_Timer.After(1.5, function()
+		ns.Try(ns.ResumeKeys)
+	end)
 	if SaveBindings and hooksecurefunc and not ns.keysHooked then
 		ns.keysHooked = true
 		hooksecurefunc("SaveBindings", function()

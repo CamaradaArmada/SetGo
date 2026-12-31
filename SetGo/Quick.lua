@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local L = {
 	TITLE = "Quick Menu",
 	KEY = "Quick Menu key",
-	KEY_DESC = "Opens and closes the Quick Menu (also a click on the minimap button). Click, then press a key; right click clears it. It does nothing in combat.",
+	KEY_DESC = "Opens and closes the Quick Menu (also a click on the minimap button). Click, then press a key; right click clears it. In combat, what the game doesn't let addons change is greyed out.",
 	BINDING = "Open or close the Quick Menu",
 	ENEMY = "Enemy nameplates",
 	ENEMY_DESC = "Shows nameplates over enemies.",
@@ -13,13 +13,20 @@ local L = {
 	NPC_NAMES = "NPC names",
 	MASTER = "Master volume",
 	MUSIC = "Music volume",
-	QUIET = "Quiet!",
-	QUIET_DESC = "Hides the world channels (General, Trade, Local Defense and the rest) from your chat windows. You stay in them. Click again and they come back to the windows they were in. Channels you made or joined yourself are left alone.",
-	SILHOUETTE = "Show silhouette when obscured",
-	SILHOUETTE_DESC = "Shows your character's outline when something stands between it and the camera.",
 	ALL_PLATES = "Always show nameplates",
 	ALL_PLATES_DESC = "Shows nameplates all the time. Off: they only show in combat.",
-	OPEN_SETGO = "Open SetGo!",
+	ADDONS = "Addon buttons",
+	ADDONS_DESC = "Shows or hides the other addons' minimap buttons. To choose which ones are here, right click SetGo!'s minimap button.",
+	OPTIONS = "SetGo! Options",
+	PROFILES = "Open Profiles",
+	PROFILE = "Profile",
+	PROFILE_DESC = "Changes to another of your SetGo! profiles. You are asked first, as it may reload the interface.",
+	PROFILE_NONE = "None in use",
+	SET = "Equipment set",
+	SET_DESC = "Puts on one of the equipment sets you saved in the character window. Nothing else changes.",
+	SET_NONE = "None in use",
+	SET_EMPTY = "No sets saved yet",
+	EDIT_MODE = "Edit Mode",
 	COOLDOWNS = "Cooldown Manager",
 	COOLDOWNS_DESC = "Opens Blizzard's Cooldown Manager settings, where you choose which skills it shows and in what order.",
 	CLICK = "Click Casting",
@@ -30,7 +37,7 @@ local L = {
 if GetLocale() == "ptBR" then
 	L.TITLE = "Menu rápido"
 	L.KEY = "Tecla do Menu rápido"
-	L.KEY_DESC = "Abre e fecha o Menu rápido (também com um clique no botão do minimapa). Clica e carrega numa tecla; clique direito para a limpar. Em combate não faz nada."
+	L.KEY_DESC = "Abre e fecha o Menu rápido (também com um clique no botão do minimapa). Clica e carrega numa tecla; clique direito para a limpar. Em combate, fica a cinzento o que o jogo não deixa os addons mudar."
 	L.BINDING = "Abrir ou fechar o Menu rápido"
 	L.ENEMY = "Placas de nome dos inimigos"
 	L.ENEMY_DESC = "Mostra as placas de nome por cima dos inimigos."
@@ -39,12 +46,19 @@ if GetLocale() == "ptBR" then
 	L.NPC_NAMES = "Nomes dos NPCs"
 	L.MASTER = "Volume geral"
 	L.MUSIC = "Volume da música"
-	L.QUIET_DESC = "Esconde os canais do mundo (Geral, Comércio, Defesa Local e os outros) das tuas janelas de chat. Continuas neles. Clica outra vez e voltam às janelas onde estavam. Os canais que criaste ou onde entraste por conta própria ficam como estão."
-	L.SILHOUETTE = "Mostrar silhueta quando escondido"
-	L.SILHOUETTE_DESC = "Mostra o contorno da tua personagem quando alguma coisa fica entre ela e a câmara."
 	L.ALL_PLATES = "Mostrar sempre as placas de nome"
 	L.ALL_PLATES_DESC = "Mostra as placas de nome a toda a hora. Desligado: só aparecem em combate."
-	L.OPEN_SETGO = "Abrir SetGo!"
+	L.ADDONS = "Botões dos addons"
+	L.ADDONS_DESC = "Mostra ou esconde os botões do minimapa dos outros addons. Para escolheres quais ficam aqui, clique direito no botão do SetGo! no minimapa."
+	L.OPTIONS = "Opções do SetGo!"
+	L.PROFILES = "Abrir perfis"
+	L.PROFILE = "Perfil"
+	L.PROFILE_DESC = "Muda para outro dos teus perfis do SetGo!. Pergunta primeiro, porque pode recarregar a interface."
+	L.PROFILE_NONE = "Nenhum em uso"
+	L.SET = "Set de equipamento"
+	L.SET_DESC = "Põe um dos sets de equipamento que gravaste na janela da personagem. Não muda mais nada."
+	L.SET_NONE = "Nenhum em uso"
+	L.SET_EMPTY = "Ainda não há sets gravados"
 	L.COOLDOWNS = "Gestor de recargas"
 	L.COOLDOWNS_DESC = "Abre as definições do Gestor de recargas da Blizzard, onde escolhes que skills mostra e por que ordem."
 	L.CLICK = "Lançamento por clique"
@@ -57,18 +71,16 @@ ns.QUICK_L = L
 
 --------------------------------------------------------------------------------
 -- The Quick Menu (once the Quick! module, now part of SetGo!): a small window by the minimap with a few settings that apply at
--- once (nameplates, NPC names, volume) and Quiet!, which hides the world
--- channels from the chat windows. It closes in combat and doesn't come back
--- by itself; its key does nothing in combat.
+-- once (nameplates, NPC names, volume). It opens in combat too, with what the
+-- game locks then (nameplates, names, Blizzard's windows) greyed out.
 -- Nothing changed here goes into a SetGo! profile. Profiles compare and save
--- the value a module holds (RestoreValue), as with Look!: the first time
+-- the value held (RestoreValue): the first time
 -- Quick! changes a setting a profile keeps, the value before is held, and the
 -- profile keeps seeing that one. The hold ends when a profile is applied,
 -- when Quick! puts the setting back where it was, or when the setting is
 -- changed anywhere else (that change is the player's). Holds are kept in
 -- SetGoQuickCharDB.holds for settings stored per character, and in
--- SetGoQuickDB.holds for the rest. Quiet! remembers the channels it took out
--- of each chat window in SetGoQuickCharDB.quiet.
+-- SetGoQuickDB.holds for the rest.
 -- Always on. Its key is on SetGo!'s own page.
 --------------------------------------------------------------------------------
 
@@ -104,11 +116,10 @@ local function FriendCVar()
 end
 local NPC_NAMES = "PROXY_NPC_NAMES"
 local ALL_CVAR = "nameplateShowAll"
-local SILHOUETTE_CVAR = "occludedSilhouettePlayer"
 
 -- the settings a profile can keep: the ones Quick! holds
 local function Holdable(var)
-	return var == ENEMY_CVAR or var == FriendCVar() or var == NPC_NAMES or var == ALL_CVAR or var == SILHOUETTE_CVAR
+	return var == ENEMY_CVAR or var == FriendCVar() or var == NPC_NAMES or var == ALL_CVAR
 end
 
 -- the value now, as text: the proxy setting's or the CVar's
@@ -275,26 +286,10 @@ local function NpcOptions()
 end
 
 --------------------------------------------------------------------------------
--- Quiet!: the world channels out of the chat windows (the player stays in
--- them), and back into the same windows
+-- Quiet! (gone since 28/12/2026) took the world channels out of the chat
+-- windows, and kept which in SetGoQuickCharDB.quiet: a character that had it on
+-- gets them back at login
 --------------------------------------------------------------------------------
-
-local WORLD_CHANNELS = { "General", "Trade", "LocalDefense", "WorldDefense", "LookingForGroup", "GuildRecruitment", "Services", "NewcomerChat" }
-
-local function GameChannels()
-	local set = {}
-	for _, name in ipairs(WORLD_CHANNELS) do
-		set[name:lower()] = true
-	end
-	if EnumerateServerChannels then
-		for _, name in ipairs({ EnumerateServerChannels() }) do
-			if type(name) == "string" then
-				set[name:lower()] = true
-			end
-		end
-	end
-	return set
-end
 
 local function ChatWindow(id)
 	local f = _G["ChatFrame" .. id]
@@ -310,13 +305,6 @@ local function InWindow(f, name)
 	return false
 end
 
-local function RemoveFrom(f, name)
-	local fn = f.RemoveChannel or ChatFrame_RemoveChannel
-	if fn then
-		pcall(fn, f, name)
-	end
-end
-
 local function AddTo(f, name)
 	local fn = f.AddChannel or ChatFrame_AddChannel
 	if fn then
@@ -324,50 +312,26 @@ local function AddTo(f, name)
 	end
 end
 
-local function IsQuiet()
-	return charDB and type(charDB.quiet) == "table" and charDB.quiet.on == true
-end
-
-local function QuietOn()
-	local game = GameChannels()
-	local windows = {}
-	for id = 1, NUM_CHAT_WINDOWS or 10 do
-		local f = ChatWindow(id)
-		if f then
-			local names = {}
-			for _, v in pairs(f.channelList) do
-				if type(v) == "string" and game[v:lower()] then
-					names[#names + 1] = v
-				end
-			end
-			for _, name in ipairs(names) do
-				RemoveFrom(f, name)
-			end
-			if #names > 0 then
-				windows[id] = names
-			end
-		end
-	end
-	charDB.quiet = { on = true, windows = windows }
-end
-
-local function QuietOff()
+local function GiveBackChannels()
 	local quiet = charDB and charDB.quiet
-	if type(quiet) == "table" and type(quiet.windows) == "table" then
-		for id, names in pairs(quiet.windows) do
-			local f = ChatWindow(tonumber(id) or 0)
-			if f and type(names) == "table" then
-				for _, name in ipairs(names) do
-					if not InWindow(f, name) then
-						AddTo(f, name)
-					end
-				end
+	if type(quiet) ~= "table" then
+		return
+	end
+	local left = {}
+	for id, names in pairs(type(quiet.windows) == "table" and quiet.windows or {}) do
+		local f = ChatWindow(tonumber(id) or 0)
+		for _, name in ipairs(f and type(names) == "table" and names or {}) do
+			if not InWindow(f, name) then
+				AddTo(f, name)
+			end
+			-- not in that channel now: tried again at the next login
+			if not InWindow(f, name) then
+				left[id] = left[id] or {}
+				table.insert(left[id], name)
 			end
 		end
 	end
-	if charDB then
-		charDB.quiet = nil
-	end
+	charDB.quiet = next(left) and { windows = left } or nil
 end
 
 --------------------------------------------------------------------------------
@@ -383,6 +347,9 @@ local frame
 -- the options, under the shortcuts and the minimap buttons (Build)
 local body
 local refreshers, fullRefreshers = {}, {}
+-- in combat: what the game locks is off. (The event comes just before
+-- InCombatLockdown says so.)
+local fighting = false
 
 local function Sound(kit, fallback)
 	if SetGo.Sound then
@@ -437,11 +404,16 @@ local function Checkbox(y, label, tip, get, set)
 	TipScripts(cb, label, tip)
 	cb:SetScript("OnClick", function(self)
 		Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
-		set(self:GetChecked() and true or false)
+		if not fighting then
+			set(self:GetChecked() and true or false)
+		end
 		Refresh()
 	end)
 	refreshers[#refreshers + 1] = function()
 		cb:SetChecked(get() and true or false)
+		-- all of these are nameplate settings, locked in combat
+		cb:SetEnabled(not fighting)
+		fs:SetFontObject(fighting and GameFontDisable or GameFontHighlight)
 	end
 	return y + 28
 end
@@ -462,12 +434,15 @@ local function Dropdown(y, label, tip, options, get, set)
 	dd:SetWidth(CW - 4)
 	TipScripts(dd, label, tip, true)
 	refreshers[#refreshers + 1] = function()
+		dd:SetEnabled(not fighting)
 		dd:SetupMenu(function(_, root)
 			for _, opt in ipairs(options()) do
 				local desc = root:CreateRadio(opt.label, function()
 					return Same(get(), opt.value)
 				end, function()
-					set(opt.value)
+					if not fighting then
+						set(opt.value)
+					end
 				end)
 				if opt.tooltip and desc and desc.SetTooltip then
 					desc:SetTooltip(function(tooltip)
@@ -482,6 +457,79 @@ local function Dropdown(y, label, tip, options, get, set)
 	frame.dropdowns[#frame.dropdowns + 1] = dd
 	return y + 30
 end
+
+-- a list that changes things: the profiles, the equipment sets, and a module's own
+-- (RegisterModule's quick: label, tip, none = the text
+-- with nothing chosen, fill(root) = its entries). The window closes with a
+-- choice: what comes next may ask something.
+local function ModuleList(y, q)
+	y = Label(y, q.label)
+	local dd = CreateFrame("DropdownButton", nil, body, "WowStyle1DropdownTemplate")
+	dd:SetPoint("TOPLEFT", body, "TOPLEFT", PAD + 4, -y)
+	dd:SetWidth(CW - 4)
+	TipScripts(dd, q.label, q.tip, true)
+	if dd.SetDefaultText then
+		dd:SetDefaultText(q.none)
+	end
+	refreshers[#refreshers + 1] = function()
+		dd:SetEnabled(not fighting)
+		dd:SetupMenu(function(_, root)
+			q.fill(root, function()
+				C_Timer.After(0, function()
+					frame:Hide()
+				end)
+			end)
+		end)
+	end
+	frame.dropdowns = frame.dropdowns or {}
+	frame.dropdowns[#frame.dropdowns + 1] = dd
+	return y + 34
+end
+
+local PROFILE_LIST = {
+	label = L.PROFILE, tip = L.PROFILE_DESC, none = L.PROFILE_NONE,
+	fill = function(root, close)
+		for _, name in ipairs(ns.ProfileSlots()) do
+			local p = ns.ProfileOf(name)
+			local icon = p and p.icon
+			root:CreateRadio((icon and "|T" .. icon .. ":16|t " or "") .. name, function()
+				return name == ns.ActivePreset()
+			end, function()
+				close()
+				if name ~= ns.ActivePreset() then
+					ns.ConfirmApply(name)
+				end
+				return MenuResponse and MenuResponse.CloseAll
+			end)
+		end
+	end,
+}
+
+-- the game's own equipment sets; the ones that are on are marked
+local SET_LIST = {
+	label = L.SET, tip = L.SET_DESC, none = L.SET_NONE,
+	fill = function(root)
+		local any = false
+		for _, id in ipairs(Try(C_EquipmentSet.GetEquipmentSetIDs) or {}) do
+			local name, icon = C_EquipmentSet.GetEquipmentSetInfo(id)
+			if name then
+				any = true
+				local function Worn()
+					return select(4, C_EquipmentSet.GetEquipmentSetInfo(id)) and true or false
+				end
+				root:CreateRadio((icon and "|T" .. icon .. ":16|t " or "") .. name, Worn, function()
+					if not InCombatLockdown() and not Worn() then
+						Try(C_EquipmentSet.UseEquipmentSet, id)
+					end
+					return MenuResponse and MenuResponse.CloseAll
+				end)
+			end
+		end
+		if not any then
+			root:CreateTitle(L.SET_EMPTY)
+		end
+	end,
+}
 
 local function Percent(value)
 	return ("%d%%"):format(math.floor((tonumber(value) or 0) * 100 + 0.5))
@@ -512,62 +560,92 @@ local function Slider(y, label, var, fallback)
 	return y + 28
 end
 
--- Quiet!: a checkbox, ticked while the world channels are hidden
-local function QuietRow(y)
-	y = y + 4
-	return Checkbox(y, L.QUIET, L.QUIET_DESC, IsQuiet, function(on)
-		if on then
-			QuietOn()
-		else
-			QuietOff()
-		end
-	end)
-end
-
 --------------------------------------------------------------------------------
 -- Shortcuts: a row of icons at the top, no names (the tooltips have them):
--- SetGo!, then Blizzard's windows: Cooldown Manager, Quick Keybind Mode,
--- Click Casting. Each is an atlas of the game's (checked first), else an
--- icon. Blizzard's windows are only loaded when clicked: whether the game
+-- SetGo!'s options, its profiles, its modules, then Blizzard's windows: Edit
+-- Mode, Cooldown Manager, Quick Keybind Mode, Click Casting. Each is an atlas
+-- of the game's (checked first), else an icon; pressed and disabled use the
+-- same atlas's -down and -disabled, when the game has them. Blizzard's windows are only loaded when clicked: whether the game
 -- has them is asked without loading them.
 --------------------------------------------------------------------------------
 
-local TAB = 30 -- an icon's size
-local TAB_GAP = 6
+local TAB = 28 -- an icon's size
+local TAB_GAP = 4
 
 local SHORTCUTS = {
 	setgo = { atlas = "gamepad-radial-icon-gamemenu2", icon = "Interface\\Icons\\inv_misc_gear_01" },
+	-- the first of these the client has
+	profiles = { atlas = { "gamepad-radial-icon-adventureguide-up", "gamepad-radial-icon-adventure-guide-up", "gamepad-radial-icon-adventureguide" },
+		icon = "Interface\\Icons\\INV_Misc_Book_09" },
+	modules = { atlas = { "gamepad-radial-icon-editcrossbars-up", "gamepad-radial-icon-editcrossbars" },
+		icon = "Interface\\Icons\\INV_Misc_Gear_02" },
+	editmode = { atlas = { "gamepad-radial-icon-calendar", "gamepad-radial-icon-calendar-up" }, icon = "Interface\\Icons\\INV_Misc_Note_01" },
 	cooldowns = { atlas = "gamepad-radial-icon-clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
 	quickbind = { atlas = "gamepad-radial-icon-macros-up", icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
 	click = { atlas = "housing-hotkey-icon-leftclick", icon = "Interface\\Icons\\INV_Gauntlets_04" },
 }
 
-local tabCount = 0
+local tabs = {} -- the row, in order
 
-local function Shortcut(art, label, desc, onClick)
-	tabCount = tabCount + 1
+-- always: works in combat too
+local function Shortcut(art, label, desc, onClick, always)
 	local b = CreateFrame("Button", nil, frame)
+	tabs[#tabs + 1] = b
 	b:SetSize(TAB, TAB)
-	b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2 + (tabCount - 1) * (TAB + TAB_GAP), -TOP)
 	local tex = b:CreateTexture(nil, "ARTWORK")
 	tex:SetAllPoints()
-	local atlas = SetGo.Art and SetGo.Art.AtlasExists and SetGo.Art.AtlasExists(art.atlas)
+	local function Has(name)
+		return SetGo.Art and SetGo.Art.AtlasExists and SetGo.Art.AtlasExists(name)
+	end
+	local atlas
+	for _, name in ipairs(type(art.atlas) == "table" and art.atlas or { art.atlas }) do
+		if not atlas and Has(name) then
+			atlas = name
+		end
+	end
+	-- the same icon, pressed and disabled
+	local down, off
 	if atlas then
-		tex:SetAtlas(art.atlas)
+		local base = atlas:gsub("%-up$", "")
+		down = Has(base .. "-down") and base .. "-down"
+		off = Has(base .. "-disabled") and base .. "-disabled"
 	else
 		tex:SetTexture(art.icon)
 		tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	end
+	local function Look(pressed)
+		local locked = fighting and not always
+		if atlas then
+			tex:SetAtlas(locked and off or pressed and down or atlas)
+		end
+		-- without its own: a step down, or grey
+		local step = pressed and not (atlas and down) and not locked and 1 or 0
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", step, -step)
+		tex:SetPoint("BOTTOMRIGHT", step, -step)
+		local grey = locked and not off
+		tex:SetDesaturated(grey and true or false)
+		tex:SetAlpha(grey and 0.4 or 1)
+	end
+	Look()
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	TipScripts(b, label, desc)
 	b:SetScript("OnClick", onClick)
 	b:SetScript("OnMouseDown", function()
-		tex:SetPoint("TOPLEFT", 1, -1)
-		tex:SetPoint("BOTTOMRIGHT", 1, -1)
+		Look(true)
 	end)
 	b:SetScript("OnMouseUp", function()
-		tex:SetAllPoints()
+		Look()
 	end)
+	b:SetScript("OnHide", function()
+		Look()
+	end)
+	if not always then
+		refreshers[#refreshers + 1] = function()
+			b:SetEnabled(not fighting)
+			Look()
+		end
+	end
 	return b
 end
 
@@ -628,12 +706,33 @@ end
 
 -- the ones this client has, in a row
 local function Shortcuts()
-	Shortcut(SHORTCUTS.setgo, L.OPEN_SETGO, nil, function()
+	local own = {} -- SetGo!'s three, for the tour (Tour.lua)
+	ns.quickIcons = own
+	own.options = Shortcut(SHORTCUTS.setgo, L.OPTIONS, nil, function()
+		frame:Hide()
+		if not InCombatLockdown() then
+			ns.OpenOptions()
+		end
+	end)
+	own.profiles = Shortcut(SHORTCUTS.profiles, L.PROFILES, nil, function()
 		frame:Hide()
 		if SetGo.Open then
 			SetGo.Open()
 		end
-	end)
+	end, true)
+	if ns.OpenModules then
+		own.modules = Shortcut(SHORTCUTS.modules, ns.L.MODULES, nil, function()
+			frame:Hide()
+			if not InCombatLockdown() then
+				ns.OpenModules()
+			end
+		end)
+	end
+	if EditModeManagerFrame then
+		Shortcut(SHORTCUTS.editmode, SetGo.G("HUD_EDIT_MODE_MENU", L.EDIT_MODE), nil, OpenWindow(function()
+			return EditModeManagerFrame
+		end))
+	end
 	if CooldownViewerSettings or HasAddOn("Blizzard_CooldownViewer") or C_CVar.GetCVar("cooldownViewerEnabled") ~= nil then
 		Shortcut(SHORTCUTS.cooldowns, SetGo.G("COOLDOWN_VIEWER_LABEL", L.COOLDOWNS), L.COOLDOWNS_DESC, OpenWindow(CooldownSettings))
 	end
@@ -650,8 +749,51 @@ local function Shortcuts()
 			end
 		end))
 	end
+	-- centred (the window's inside is 1 to the left of its middle)
+	local x = (FRAME_W - #tabs * TAB - (#tabs - 1) * TAB_GAP) / 2 - 1
+	for i, b in ipairs(tabs) do
+		b:SetPoint("TOPLEFT", frame, "TOPLEFT", x + (i - 1) * (TAB + TAB_GAP), -TOP)
+	end
 	return TOP + TAB
 end
+
+-- A line across; with a gap, in two halves around its middle
+local function Line()
+	local left, right = frame:CreateTexture(nil, "ARTWORK"), frame:CreateTexture(nil, "ARTWORK")
+	for _, tex in ipairs({ left, right }) do
+		tex:SetHeight(1)
+		tex:SetColorTexture(1, 0.82, 0, 0.3)
+	end
+	return function(y, gap)
+		left:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -y)
+		left:SetPoint("TOPRIGHT", frame, "TOP", -1 - gap, -y)
+		right:SetPoint("TOPLEFT", frame, "TOP", -1 + gap, -y)
+		right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 2, -y)
+		left:SetShown(y > 0)
+		right:SetShown(y > 0)
+	end
+end
+
+-- The plus in the middle of the line: the other addons' buttons out or away
+-- (MinimapButtons.lua), kept for the account. Which ones: the menu of SetGo!'s
+-- minimap button
+local function Expander()
+	local b = CreateFrame("Button", nil, frame)
+	b:SetSize(18, 18)
+	b:SetHitRectInsets(-6, -6, -4, -4)
+	b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+	TipScripts(b, L.ADDONS, L.ADDONS_DESC)
+	b:SetScript("OnClick", function()
+		if not ns.MinimapButtons then
+			return
+		end
+		db.addons = not db.addons or nil
+		Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+		ns.MinimapButtons.Show(frame)
+	end)
+	return b
+end
+
 -- By the minimap, on the side with room (Edit Mode can move it): open to
 -- its right when it sits in the left half of the screen, and level with its
 -- top or bottom edge, whichever is nearer the screen edge.
@@ -685,6 +827,9 @@ local function CloseMenus()
 	end
 end
 
+-- what changes what it shows, while open
+local WATCHED = { "CVAR_UPDATE", "EQUIPMENT_SWAP_FINISHED", "EQUIPMENT_SETS_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }
+
 local function Build()
 	frame = CreateFrame("Frame", "SetGoQuickFrame", UIParent, "ButtonFrameTemplate")
 	ns.ScaleFrame(frame)
@@ -701,26 +846,51 @@ local function Build()
 		frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 4)
 	end
 
-	-- on top: the shortcuts in a row, then the minimap buttons (when any,
-	-- MinimapButtons.lua), a thin line, and the options (body)
-	frame.sectionTop = Shortcuts() + 6
+	-- on top: the shortcuts in a row, a thin line, the minimap buttons (when
+	-- any, MinimapButtons.lua) and the options (body)
+	local lineY = Shortcuts() + 14
+	frame.sectionTop = lineY + 12
 	body = CreateFrame("Frame", nil, frame)
 	body:SetWidth(FRAME_W)
-	frame.line = frame:CreateTexture(nil, "ARTWORK")
-	frame.line:SetHeight(1)
-	frame.line:SetColorTexture(1, 0.82, 0, 0.3)
-	-- h: the minimap buttons' height (0: none). The line and the options
-	-- go under them, and the window is that much taller.
-	function frame.SetSection(h)
-		local lineY = frame.sectionTop + (h or 0) + 2
-		frame.line:ClearAllPoints()
-		frame.line:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -lineY)
-		frame.line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 2, -lineY)
+	local line, line2 = Line(), Line()
+	local plus = Expander()
+	plus:SetPoint("CENTER", frame, "TOP", -1, -lineY)
+	function frame.SectionOpen()
+		return db.addons == true
+	end
+	-- any: there are gathered buttons, so the plus is there. h: their height
+	-- (0: away). The options go under them, after a line of their own, and
+	-- the window is that much taller.
+	function frame.SetSection(h, any)
+		h = h or 0
+		line(lineY, any and 14 or 0)
+		plus:SetShown(any and true or false)
+		local art = h > 0 and "Minus" or "Plus"
+		plus:SetNormalTexture("Interface\\Buttons\\UI-" .. art .. "Button-Up")
+		plus:SetPushedTexture("Interface\\Buttons\\UI-" .. art .. "Button-Down")
+		local top = any and frame.sectionTop or lineY + 1
+		if h > 0 then
+			top = top + h + 2
+			line2(top, 0)
+			top = top + 1
+		else
+			line2(0, 0)
+		end
 		body:ClearAllPoints()
-		body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(lineY + 1))
-		frame:SetSize(FRAME_W, lineY + 1 + (frame.bodyHeight or 0) + 16)
+		body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -top)
+		frame:SetSize(FRAME_W, top + (frame.bodyHeight or 0) + 16)
 	end
 	local y = 6
+	-- the profile, the equipment set, then the modules' own lists (Switch!'s loadouts)
+	y = ModuleList(y, PROFILE_LIST)
+	if C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs and C_EquipmentSet.UseEquipmentSet then
+		y = ModuleList(y, SET_LIST)
+	end
+	for _, def in ipairs(ns.modules or {}) do
+		if type(def.quick) == "table" and ns.ModuleOn(def.key) then
+			y = ModuleList(y, def.quick)
+		end
+	end
 	y = Checkbox(y, L.ENEMY, L.ENEMY_DESC, function()
 		return GetBool(ENEMY_CVAR)
 	end, function(on)
@@ -747,18 +917,9 @@ local function Build()
 			Refresh()
 		end)
 	end
-	-- Blizzard's Show Silhouette when Obscured, when this client has it
-	if C_CVar.GetCVar(SILHOUETTE_CVAR) ~= nil then
-		y = Checkbox(y, SetGo.G("SHOW_SILHOUETTE_OPTION", L.SILHOUETTE), SetGo.G("OPTION_TOOLTIP_SHOW_SILHOUETTE", L.SILHOUETTE_DESC), function()
-			return GetBool(SILHOUETTE_CVAR)
-		end, function(on)
-			SetBool(SILHOUETTE_CVAR, on)
-		end)
-	end
 	y = y + 4
 	y = Slider(y, SetGo.G("MASTER_VOLUME", L.MASTER), "Sound_MasterVolume", 1)
 	y = Slider(y, SetGo.G("MUSIC_VOLUME", L.MUSIC), "Sound_MusicVolume", 0.4)
-	y = QuietRow(y)
 	y = y + 4
 	body:SetHeight(y)
 	frame.bodyHeight = y
@@ -792,21 +953,23 @@ local function Build()
 	end)
 	frame:SetScript("OnShow", function(self)
 		Sound("IG_MAINMENU_OPEN", 850)
-		pcall(self.RegisterEvent, self, "CVAR_UPDATE")
+		for _, event in ipairs(WATCHED) do
+			pcall(self.RegisterEvent, self, event)
+		end
 		Refresh(true)
 	end)
 	frame:SetScript("OnHide", function(self)
 		CloseMenus()
-		pcall(self.UnregisterEvent, self, "CVAR_UPDATE")
+		for _, event in ipairs(WATCHED) do
+			pcall(self.UnregisterEvent, self, event)
+		end
 		Sound("IG_MAINMENU_CLOSE", 851)
 	end)
 	frame:Hide()
 end
 
 local function Open()
-	if InCombatLockdown() then
-		return
-	end
+	fighting = InCombatLockdown() and true or false
 	if not frame then
 		Build()
 	end
@@ -816,7 +979,8 @@ end
 
 -- the key (Bindings.xml) and the minimap button's click
 function ns.ToggleQuick()
-	if InCombatLockdown() then
+	-- a secure button of another addon gathered in it locks it in combat
+	if frame and InCombatLockdown() and frame:IsProtected() then
 		return
 	end
 	if frame and frame:IsShown() then
@@ -851,6 +1015,8 @@ ns.quickHold = { RestoreValue = RestoreValue, SetRestoreValue = SetRestoreValue 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON then
@@ -858,10 +1024,18 @@ events:SetScript("OnEvent", function(self, event, arg1)
 			SetGoQuickCharDB = type(SetGoQuickCharDB) == "table" and SetGoQuickCharDB or {}
 			db, charDB = SetGoQuickDB, SetGoQuickCharDB
 		end
-	elseif event == "PLAYER_REGEN_DISABLED" then
-		-- combat: it closes and stays closed
+	elseif event == "PLAYER_LOGIN" then
+		-- once the chat windows and the channels are in
+		if charDB and charDB.quiet then
+			C_Timer.After(8, GiveBackChannels)
+		end
+	else
+		fighting = event == "PLAYER_REGEN_DISABLED"
 		if frame and frame:IsShown() then
-			frame:Hide()
+			if fighting then
+				CloseMenus()
+			end
+			Refresh()
 		end
 	end
 end)

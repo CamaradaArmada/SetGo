@@ -10,8 +10,9 @@ local DEFAULTS = {
 	y = -200,
 	numButtons = 12,
 	orientation = "HORIZONTAL",
-	flyDir = "UP",
-	-- "LINE" or "WHEEL" (round, around the button); stored in profiles
+	flyDir = "UP", -- not read any more (FlyDir); still in the profiles saved before
+	-- "LINE" (Stack) or "WHEEL" (round, around the button); stored in
+	-- profiles, chosen on Fetch!'s page (Settings.lua)
 	flyStyle = "LINE",
 	spacing = 2,
 	scale = 100,
@@ -75,17 +76,25 @@ function ns.ActiveLayoutName()
 	return ActiveName() or FALLBACK
 end
 
--- Up/down for a horizontal bar, left/right for a vertical one.
+-- Where the flyouts open: away from the nearer edge of the screen. A
+-- horizontal bar's go up from its lower half and down from its upper one; a
+-- vertical bar's go right from the left half and left from the right one.
 function ns.FlyDir(layout)
-	local dir = layout.flyDir
-	if ns.Orientation(layout) == "VERTICAL" then
-		if dir ~= "LEFT" and dir ~= "RIGHT" then
-			dir = "RIGHT"
-		end
-	elseif dir ~= "UP" and dir ~= "DOWN" then
-		dir = "UP"
+	local vertical = ns.Orientation(layout) == "VERTICAL"
+	local bar = ns.bar
+	local x, y
+	if bar then
+		x, y = bar:GetCenter()
 	end
-	return dir
+	local ux, uy = UIParent:GetCenter()
+	if not (x and ux) then
+		return vertical and "RIGHT" or "UP"
+	end
+	local scale = bar:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	if vertical then
+		return x * scale > ux and "LEFT" or "RIGHT"
+	end
+	return y * scale > uy and "DOWN" or "UP"
 end
 
 -- Edit Mode only ever edits the active layout, so always redraw.
@@ -120,8 +129,6 @@ local function Slider(key, name, min, max, step)
 		end,
 	}
 end
-
-local SWAP_AXIS = { UP = "RIGHT", DOWN = "LEFT", RIGHT = "UP", LEFT = "DOWN" }
 
 local function BuildSettings()
 	return {
@@ -172,55 +179,7 @@ local function BuildSettings()
 				return ns.GetLayout(layoutName).orientation
 			end,
 			set = function(layoutName, value)
-				local t = ns.GetLayout(layoutName)
-				if t.orientation ~= value then
-					t.orientation = value
-					t.flyDir = SWAP_AXIS[t.flyDir] or t.flyDir
-				end
-				Changed(layoutName)
-				-- the direction list depends on the orientation
-				C_Timer.After(0, function()
-					LEM:RefreshFrameSettings(ns.bar)
-				end)
-			end,
-		},
-		{
-			kind = LEM.SettingType.Dropdown,
-			name = L.FLYOUT_DIR,
-			default = DEFAULTS.flyDir,
-			values = function()
-				if ns.Orientation(ns.Layout()) == "VERTICAL" then
-					return {
-						{ text = L.RIGHT, value = "RIGHT" },
-						{ text = L.LEFT, value = "LEFT" },
-					}
-				end
-				return {
-					{ text = L.UP, value = "UP" },
-					{ text = L.DOWN, value = "DOWN" },
-				}
-			end,
-			get = function(layoutName)
-				return ns.FlyDir(ns.GetLayout(layoutName))
-			end,
-			set = function(layoutName, value)
-				ns.GetLayout(layoutName).flyDir = value
-				Changed(layoutName)
-			end,
-		},
-		{
-			kind = LEM.SettingType.Dropdown,
-			name = L.FLY_STYLE,
-			default = DEFAULTS.flyStyle,
-			values = {
-				{ text = L.STYLE_LINE, value = "LINE" },
-				{ text = L.STYLE_WHEEL, value = "WHEEL" },
-			},
-			get = function(layoutName)
-				return ns.GetLayout(layoutName).flyStyle
-			end,
-			set = function(layoutName, value)
-				ns.GetLayout(layoutName).flyStyle = value
+				ns.GetLayout(layoutName).orientation = value
 				Changed(layoutName)
 			end,
 		},

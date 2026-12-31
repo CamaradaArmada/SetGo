@@ -3,8 +3,8 @@
 ## Notes: A cleaner chat in the style of the new interface, in two looks: soft or bordered. A SetGo! module.
 ## Notes-ptBR: Um chat mais limpo, no estilo da nova interface, com dois estilos: esbatido ou com moldura. Um módulo do SetGo!.
 ## Author: Armada
-## Version: 1.6.0
-## X-Build: 44
+## Version: 1.7.0
+## X-Build: 45
 ## Dependencies: SetGo
 ## DefaultState: enabled
 ## SavedVariables: SetGoSpeakDB
@@ -12,3 +12,4 @@
 ## IconTexture: Interface\Icons\ui_chat
 
 Speak.lua
+Expand.lua

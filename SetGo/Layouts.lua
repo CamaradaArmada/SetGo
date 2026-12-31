@@ -22,6 +22,17 @@ local Try = ns.Try
 -- it is written here.
 --------------------------------------------------------------------------------
 
+-- the modules, and the options kept per layout (LayoutOptions.lua), which
+-- answer as one
+function ns.LayoutHolders()
+	local list = {}
+	for _, def in ipairs(ns.modules or {}) do
+		list[#list + 1] = def
+	end
+	list[#list + 1] = ns.layoutOptions
+	return list
+end
+
 local PREFIX = "SetGo!: "
 
 local function CharType()
@@ -96,7 +107,7 @@ end
 -- what the modules keep for a layout here: { [module key] = data } or nil
 local function ModuleData(layoutName)
 	local out
-	for _, def in ipairs(ns.modules or {}) do
+	for _, def in ipairs(ns.LayoutHolders()) do
 		if def.GetLayoutData and def.key then
 			local d = Try(def.GetLayoutData, layoutName)
 			if not Empty(d) then
@@ -145,6 +156,7 @@ function ns.ProfileLayoutData(p)
 			p.layoutData = ModuleData(ns.charDB.slotName)
 		end
 	end
+	ns.MoveProfileOptions(p)
 	return p.layoutData
 end
 
@@ -193,6 +205,7 @@ end
 -- time) and makes it the one in use. Returns true when written. The
 -- interface reloads after (the caller's), so every element follows.
 function ns.WriteSlot(name, p)
+	ns.MoveProfileOptions(p)
 	local text = ns.ProfileLayoutText(p)
 	local data = text and C_EditMode and Try(C_EditMode.ConvertStringToLayoutInfo, text)
 	local all = C_EditMode and Try(C_EditMode.GetLayouts)
@@ -248,7 +261,7 @@ function ns.WriteSlot(name, p)
 	-- profile takes its own along, a new one starts from the layout it was
 	-- made from; what that gives is kept in the profile from now on.
 	local data = type(p.layoutData) == "table" and p.layoutData or {}
-	for _, def in ipairs(ns.modules or {}) do
+	for _, def in ipairs(ns.LayoutHolders()) do
 		local key = def.key
 		if key and not Empty(data[key]) and def.SetLayoutData then
 			Try(def.SetLayoutData, newName, CopyData(data[key]))
@@ -291,7 +304,7 @@ local function Capture()
 	-- the profile has
 	local data = CopyData(p.layoutData) or {}
 	local name = info.layouts[pos].layoutName
-	for _, def in ipairs(ns.modules or {}) do
+	for _, def in ipairs(ns.LayoutHolders()) do
 		if def.key and def.GetLayoutData then
 			local d = Try(def.GetLayoutData, name)
 			data[def.key] = not Empty(d) and d or nil

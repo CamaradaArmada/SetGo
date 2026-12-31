@@ -1,5 +1,68 @@
 # Changelog
 
+## 1.7.0
+
+SetGo! (build 88)
+- Edit Mode menu (EditMenu.lua): a round SetGo! button on the Edit Mode
+  window opens a window with the modules and the UI Tweaks, drawn by the
+  same code as their pages. Also without Edit Mode (ns.OpenModules, from the
+  minimap button's menu and the Quick Menu). Overlay: how see-through the
+  boxes over the windows are.
+- Options per Edit Mode layout (LayoutOptions.lua): those of Fetch!, Hide!,
+  Speak! and BlessYou!, and all the UI Tweaks, once the account's. Every
+  layout starts from what there was; a new one from the one in use. They go
+  with a profile's layout. Speak!'s chat text size and settings button stay
+  the account's (they need a reload).
+- EditBoxes.lua and LibEditMode (bundled): boxes to drag in Edit Mode for
+  SetGo!'s own bars, which snap and have their options there.
+- UI Tweaks: the XP bar and the game menu are bars of SetGo!'s own, with
+  Blizzard's out of sight meanwhile. The menu's clicks pass on to Blizzard's
+  buttons (secure). New: Toasts (Tweaks\Toasts.lua); damage meter Fade Out,
+  Stretch Handle, Growth Direction and Order.
+- Database version 9: keybinds and bar slots are always the profile's own.
+  A profile that used the shared keys gets a copy of them; bars kept from
+  before a profile was Global are set aside (skillsOld).
+- Modules: the account's switch, and the profile's own (modulesOff). Profiles
+  no longer keep the modules' options.
+- Quick Menu: opens in combat, with what the game locks greyed out; lists for
+  the profile, the equipment set and the modules' own; a plus for the other
+  addons' buttons. Quiet! is gone: a character that had it on gets its
+  channels back at login.
+- The settings and the backups are in the game's Options, under AddOns.
+- Up to six favorites; a character without a profile starts with the first.
+- New introduction: the minimap button, then the Quick Menu's icons.
+- Fixes: a profile's keys that a reload got ahead of go on after it
+  (pendingKeys); the shared quests' glow no longer blinks on a redraw.
+
+Look!
+- Removed from the package; its options are cleaned from the profiles.
+
+BlessYou! (build 4)
+- Its windows are moved in Edit Mode (Positions.lua, LibEditMode).
+- New reminders: tracking skills, weapon oils, and Righteous Fury with the
+  tank role. One reminder for all the class's buffs. The page has the list
+  of classes to buff.
+- The party window is gone: a party member's buff is in the right click menu
+  of their unit frame.
+- The macro is not rewritten while Blizzard's macro window is open, as that
+  lost what was being typed there.
+
+Fetch! (build 9)
+- Combat wheel: a button's key opens the wheel at once, in combat too, run by
+  the game's secure code. Show after (ms) keeps a quick tap from flashing it.
+- The flyout style is on Fetch!'s page; the direction is automatic, away from
+  the nearer edge of the screen.
+
+Speak! (build 45)
+- Expanded chat (Expand.lua), in place of the Chat Board: the chat's tabs,
+  the player's own, whispers and friends online, with a window for the
+  pinned tabs.
+
+Hide! (build 28)
+- Knows SetGo!'s own XP bar and game menu.
+
+Tests: updated for version 9, the options per layout and the new introduction.
+
 ## 1.6.0
 
 SetGo! (build 87)

@@ -268,7 +268,7 @@ function ns.OpenBlizzardCategory(key)
 end
 
 --------------------------------------------------------------------------------
--- Modules: separate addons (SetGo_Fetch, SetGo_Look, SetGo_Speak,
+-- Modules: separate addons (SetGo_Fetch, SetGo_Speak,
 -- SetGo_Hide),
 -- disabled until switched on in the Modules page. A loaded module adds its
 -- own page with SetGo.RegisterModule; its options apply at once.
@@ -320,16 +320,17 @@ end
 -- until the player switches it off (else off until switched on)
 ns.KNOWN_MODULES = {
 	{ addon = "SetGo_Fetch", key = "fetch", title = "MOD_FETCH", desc = "MOD_FETCH_DESC" },
-	{ addon = "SetGo_Look", key = "adventure", title = "MOD_LOOK", desc = "MOD_LOOK_DESC" }, -- key kept from SetGo_Adventure
 	{ addon = "SetGo_Speak", key = "chat", title = "MOD_SPEAK", desc = "MOD_SPEAK_DESC" }, -- key kept from SetGo_Chat
 	{ addon = "SetGo_Hide", key = "hide", title = "MOD_HIDE", desc = "MOD_HIDE_DESC" },
 	{ addon = "SetGo_BlessYou", key = "bless", title = "MOD_BLESS", desc = "MOD_BLESS_DESC" },
+	{ addon = "SetGo_Switch", key = "switch", title = "MOD_SWITCH", desc = "MOD_SWITCH_DESC", on = true },
 }
 
 ns.modules = {}
 
 -- def = { key, title, items = function() return { ...items } end,
---   tour = { text, frame, point } or a list of them (Tour.lua) }
+--   tour = { text, frame, point } or a list of them (Tour.lua),
+--   menu = function(root): its entries in the minimap button's menu }
 function ns.RegisterModule(def)
 	ns.modules[#ns.modules + 1] = def
 end
@@ -350,13 +351,16 @@ ns.AddonInstalled, ns.AddonEnabled = AddonInstalled, AddonEnabled
 
 -- Modules are switched on and off by SetGo!, not in the game's addon list:
 -- they always load, and one that is off only registers its settings page and
--- does nothing else. The switches are the account's (SetGoDB.modules); a
--- profile sets them when applied.
+-- does nothing else. Two switches, and it runs with both on: the account's
+-- (SetGoDB.modules, in SetGo!'s settings), and the profile in use's own
+-- (modulesOff = { [key] = true }, in the Edit Mode menu and the minimap
+-- button's). One off for the account isn't listed in those menus.
 local function Flags()
 	return ns.db and ns.db.modules
 end
 
-function ns.ModuleOn(key)
+-- the account's switch
+function ns.ModuleAccountOn(key)
 	-- SetGo!'s settings: the modules all off
 	if ns.db and ns.db.modulesOff then
 		return false
@@ -373,6 +377,48 @@ function ns.ModuleOn(key)
 		end
 	end
 	return flags[key] == true
+end
+
+-- where the profile in use keeps its own; the character, without one
+local function ModuleHolder()
+	return ns.ProfileOf and ns.charDB and ns.ProfileOf(ns.charDB.profile) or ns.charDB or {}
+end
+
+-- p: another profile, instead of the one in use
+function ns.ModuleOn(key, p)
+	local off = (p or ModuleHolder()).modulesOff
+	return ns.ModuleAccountOn(key) and not (type(off) == "table" and off[key])
+end
+
+-- on or off in the profile in use only
+function ns.SetModuleInProfile(key, on)
+	local holder = ModuleHolder()
+	local off = type(holder.modulesOff) == "table" and holder.modulesOff or {}
+	off[key] = not on or nil
+	holder.modulesOff = next(off) and off or nil
+end
+
+-- what a new profile starts with: the one in use's
+function ns.ModulesOffCopy()
+	local copy = {}
+	for key, v in pairs(ModuleHolder().modulesOff or {}) do
+		copy[key] = v
+	end
+	return next(copy) and copy or nil
+end
+
+-- what a profile switches, against what runs since the last reload:
+-- { { key, on } }
+local running
+function ns.ModulesDiff(p)
+	local out = {}
+	for _, m in ipairs(running and ns.KNOWN_MODULES or {}) do
+		local on = ns.ModuleOn(m.key, p)
+		if running[m.key] ~= nil and running[m.key] ~= on then
+			out[#out + 1] = { key = m.key, on = on }
+		end
+	end
+	return out
 end
 
 function ns.SetModuleOn(key, on)
@@ -404,6 +450,7 @@ function ns.SetupModules()
 			Try(C_AddOns.EnableAddOn, m.addon, guid)
 		end
 	end
+	running = ns.ModuleStates()
 end
 
 -- a module was switched on or off: the interface must reload to follow

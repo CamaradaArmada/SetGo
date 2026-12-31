@@ -16,6 +16,7 @@ local Try = ns.Try
 --       the action bars Global means SetGo! leaves them alone,
 --     settings = { [variable] = value } (its own character options, used
 --       when its scope is profile; kept when not),
+--     modulesOff = { [module key] = true } (off with this profile; Data.lua),
 --     customModules = true/false, modules = { [module key] = true/false },
 --       moduleSettings = { [variable] = value } (the modules' own options;
 --       applied only when customModules, kept when not),
@@ -56,18 +57,22 @@ local function Copy(t)
 end
 
 --------------------------------------------------------------------------------
--- Global or Profile: where a profile takes each part from
+-- Global or Profile: where a profile takes its character settings from. Its
+-- keybinds and bar slots are always its own.
 --------------------------------------------------------------------------------
 
 ns.SCOPE_FIELDS = { "settings", "keys", "bars" }
 
 function ns.ScopeOf(p, field)
+	if field ~= "settings" then
+		return "profile"
+	end
 	local scope = type(p) == "table" and type(p.scope) == "table" and p.scope[field]
 	return scope == "profile" and "profile" or "global"
 end
 
 function ns.SharedScope()
-	return { settings = "global", keys = "global", bars = "global" }
+	return { settings = "global", keys = "profile", bars = "profile" }
 end
 
 -- the settings a profile applies (nil: none kept yet)
@@ -78,13 +83,9 @@ function ns.SettingsOf(p)
 	return ns.db.shared.settings
 end
 
--- the table its keys live in (.keys, .keysBy, .keysAt): its own or the
--- shared set
+-- the table its keys live in (.keys, .keysBy, .keysAt)
 function ns.KeysHolder(p)
-	if ns.ScopeOf(p, "keys") == "profile" then
-		return p
-	end
-	return ns.db.shared
+	return p
 end
 
 local function Save(name, p)
@@ -221,9 +222,6 @@ local settingsBase
 -- the shared set starts as the game is now (the first time it's needed)
 function ns.EnsureShared()
 	local shared = ns.db.shared
-	if not shared.keys and ns.StoreKeys then
-		ns.StoreKeys(shared)
-	end
 	if not shared.settings and ns.SettingsReady() then
 		shared.settings = ns.OptionSnapshot()
 	end
@@ -382,18 +380,6 @@ function ns.ModuleStates()
 	return states
 end
 
--- the modules a profile switches differently from now: { { key, on } }
-local function ModulesDiff(modules)
-	local out = {}
-	for key, now in pairs(ns.ModuleStates()) do
-		local want = type(modules) == "table" and modules[key]
-		if want ~= nil and want ~= now then
-			out[#out + 1] = { key = key, on = want }
-		end
-	end
-	return out
-end
-
 -- every option the modules show, by variable (they register their pages
 -- with SetGo.RegisterModule); keybinds are not options
 function ns.ModuleVars()
@@ -413,12 +399,13 @@ function ns.ModuleVars()
 	return vars
 end
 
--- the modules' options as they are now
+-- the modules' options as they are now, without the ones kept per Edit Mode
+-- layout (LayoutOptions.lua): they go with the profile's layout
 function ns.ModuleSnapshot()
 	local out = {}
 	for var, setting in pairs(ns.ModuleVars()) do
 		local value = Try(setting.GetValue, setting)
-		if value ~= nil and type(value) ~= "table" then
+		if value ~= nil and type(value) ~= "table" and not ns.NotInProfiles(var) then
 			out[var] = value
 		end
 	end
@@ -433,7 +420,7 @@ local function ModuleSettingsDiff(settings)
 	end
 	local vars = ns.ModuleVars()
 	for var, want in pairs(settings) do
-		local setting = vars[var]
+		local setting = not ns.NotInProfiles(var) and vars[var]
 		if setting then
 			local have = Try(setting.GetValue, setting)
 			if have ~= nil and not ns.Same(have, want) then
@@ -499,26 +486,17 @@ function ns.ProfileDiff(name)
 		lines[#lines + 1] = (d.on and L.DIFF_UI_ON or L.DIFF_UI_OFF):format(d.label)
 		short[#short + 1] = (d.on and L.SHORT_ON or L.SHORT_OFF):format(d.short)
 	end
+	for _, d in ipairs(ns.ModulesDiff(p)) do
+		diff.total = diff.total + 1
+		local text = (d.on and L.SHORT_ON or L.SHORT_OFF):format(ModuleTitle(d.key))
+		lines[#lines + 1], short[#short + 1] = text, text
+	end
 	do
 		local n = #ns.SettingsDiff(ns.SettingsOf(p)).change
 		if n > 0 then
 			diff.total = diff.total + n
 			lines[#lines + 1] = L.SHORT_OPTIONS:format(n)
 			short[#short + 1] = L.SHORT_OPTIONS:format(n)
-		end
-	end
-	if p.customModules then
-		for _, d in ipairs(ModulesDiff(p.modules)) do
-			diff.total = diff.total + 1
-			local text = (d.on and L.SHORT_ON or L.SHORT_OFF):format(ModuleTitle(d.key))
-			lines[#lines + 1] = text
-			short[#short + 1] = text
-		end
-		local n = #ModuleSettingsDiff(p.moduleSettings)
-		if n > 0 then
-			diff.total = diff.total + n
-			lines[#lines + 1] = L.SHORT_MODULE_OPTIONS:format(n)
-			short[#short + 1] = L.SHORT_MODULE_OPTIONS:format(n)
 		end
 	end
 	do
@@ -620,7 +598,7 @@ function ns.ApplyProfile(name, force)
 	do
 		local holder = ns.KeysHolder(p)
 		if holder.keys then
-			ns.ApplyKeysLater(holder.keys)
+			ns.ApplyKeysLater(holder.keys, p.id)
 		else
 			ns.StoreKeys(holder)
 		end
@@ -641,27 +619,8 @@ function ns.ApplyProfile(name, force)
 	else
 		ns.db.shared.settings = ns.OptionSnapshot()
 	end
-	-- its modules (they load or sleep on the reload) and their options (at
-	-- once)
-	local modules = 0
-	if p.customModules then
-		for _, d in ipairs(ModulesDiff(p.modules)) do
-			ns.SetModuleOn(d.key, d.on)
-			modules = modules + 1
-		end
-		ns.moduleDraft = nil
-		-- a module option marked .reload (Speak!'s chat text size) only goes
-		-- on with a reload: it counts as a change, and the module doesn't ask
-		-- for one itself (ns.applyingModules)
-		ns.applyingModules = true
-		for _, d in ipairs(ModuleSettingsDiff(p.moduleSettings)) do
-			Try(d.setting.SetValue, d.setting, d.value)
-			if d.setting.reload then
-				modules = modules + 1
-			end
-		end
-		ns.applyingModules = nil
-	end
+	-- the modules it switches on or off follow on the reload
+	local modules = #ns.ModulesDiff(p)
 	-- other addons, on or off (they follow on the reload), and their
 	-- profiles (Ace3): at once, and again after the reload for the ones
 	-- switched on now
@@ -708,6 +667,7 @@ local function NewProfile()
 		id = ns.NewId(),
 		ui = ns.UILive(),
 		modules = ns.ModuleStates(),
+		modulesOff = ns.ModulesOffCopy(),
 		customModules = false,
 		scope = ns.SharedScope(),
 	}
@@ -881,10 +841,10 @@ end
 
 --------------------------------------------------------------------------------
 -- Order and favourites. The profiles show in the order the player sets
--- (SetGoDB.order); up to three are favourites, listed in the minimap menu.
+-- (SetGoDB.order); up to six are favourites: a character without a profile gets the first.
 --------------------------------------------------------------------------------
 
-ns.MAX_FAVORITES = 3
+ns.MAX_FAVORITES = 6
 -- as many as the cards that fit on the left page
 ns.MAX_PROFILES = 6
 
@@ -1021,15 +981,6 @@ function ns.ExportProfile(name, opts)
 		end
 		table.sort(list)
 		return table.concat(list, ",")
-	end
-	if p.customModules then
-		local mods = {}
-		for key, on in pairs(p.modules or {}) do
-			mods[#mods + 1] = key .. (on and "+" or "-")
-		end
-		table.sort(mods)
-		parts[#parts + 1] = "M=" .. table.concat(mods, ",")
-		parts[#parts + 1] = "O=" .. Values(p.moduleSettings)
 	end
 	-- its character settings and keybinds, when asked: the set it applies;
 	-- none kept yet (Global, nothing saved): the game's, when it is the

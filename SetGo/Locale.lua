@@ -35,15 +35,15 @@ local L = {
 	-- modules
 	MOD_FETCH = "Fetch!",
 	MOD_FETCH_DESC = "A bar of up to 12 buttons, each with a six slot flyout for spells, items and macros. It can sit right on top of the bag bar.",
-	MOD_LOOK = "Look!",
-	MOD_LOOK_DESC = "A key turns the mouse into camera control, with a dot in the middle of the screen and soft targeting, like an action game.",
 	MOD_SPEAK = "Speak!",
 	MOD_SPEAK_DESC = "A cleaner chat in the style of the new interface, soft or with tooltip borders: Blizzard fonts, fading tabs and one settings button.",
 	MOD_HIDE = "Hide!",
 	MOD_HIDE_DESC = "Hides Blizzard frames like a macro: always, or only when (or except when) you are in combat, mounted, holding a key and more.",
 	MOD_BLESS = "BlessYou!",
 	MOD_BLESS_DESC = "One button for your buffs: what you're missing, what your group is missing, and a buff back for whoever buffs you.",
-	NO_MODULES = "No modules installed. They come as separate folders (SetGo_Fetch, SetGo_Look, SetGo_Speak, SetGo_Hide) in the AddOns folder.",
+	MOD_SWITCH = "Switch!",
+	MOD_SWITCH_DESC = "Loadouts: one click changes your talent spec, your equipment set and your SetGo! profile, or only the ones you choose.",
+	NO_MODULES = "No modules installed. They come as separate folders (SetGo_Fetch, SetGo_Speak, SetGo_Hide, SetGo_BlessYou, SetGo_Switch) in the AddOns folder.",
 	POPUP_RELOAD_MODULES = "Reload the interface now to switch the module on or off?",
 
 	-- keybind profiles
@@ -132,15 +132,15 @@ if GetLocale() == "ptBR" then
 
 	L.MOD_FETCH = "Fetch!"
 	L.MOD_FETCH_DESC = "Uma barra com até 12 botões, cada um com um menu de seis espaços para feitiços, objectos e macros. Pode ficar mesmo por cima da barra dos sacos."
-	L.MOD_LOOK = "Look!"
-	L.MOD_LOOK_DESC = "Uma tecla passa o rato a controlar a câmara, com um ponto no centro do ecrã e soft targeting, como num jogo de acção."
 	L.MOD_SPEAK = "Speak!"
 	L.MOD_SPEAK_DESC = "Um chat mais limpo, no estilo da nova interface, esbatido ou com a moldura das tooltips: fontes da Blizzard, separadores que desvanecem e um só botão de definições."
 	L.MOD_HIDE = "Hide!"
 	L.MOD_HIDE_DESC = "Esconde frames da Blizzard como uma macro: sempre, ou só quando (ou excepto quando) estás em combate, montado, a carregar numa tecla e mais."
 	L.MOD_BLESS = "BlessYou!"
 	L.MOD_BLESS_DESC = "Um botão para os teus buffs: os que te faltam, os que faltam ao grupo, e um buff de volta para quem te dá um."
-	L.NO_MODULES = "Não há módulos instalados. Vêm em pastas separadas (SetGo_Fetch, SetGo_Look, SetGo_Speak, SetGo_Hide) na pasta AddOns."
+	L.MOD_SWITCH = "Switch!"
+	L.MOD_SWITCH_DESC = "Loadouts: um clique muda a spec, o set de equipamento e o perfil do SetGo!, ou só os que escolheres."
+	L.NO_MODULES = "Não há módulos instalados. Vêm em pastas separadas (SetGo_Fetch, SetGo_Speak, SetGo_Hide, SetGo_BlessYou, SetGo_Switch) na pasta AddOns."
 	L.POPUP_RELOAD_MODULES = "Recarregar a interface agora para ligar ou desligar o módulo?"
 
 	L.MSG_KEYS_SKIPPED = "%d teclas ignoradas: os addons delas não estão instalados."

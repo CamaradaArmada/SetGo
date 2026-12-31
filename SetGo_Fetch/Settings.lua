@@ -2,8 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 --------------------------------------------------------------------------------
--- Fetch!'s page in SetGo!: how the flyouts behave. Where the bar sits and
--- how it looks stays in Edit Mode, per layout.
+-- Fetch!'s page in SetGo!: the flyouts' style and how they behave. Where the
+-- bar sits and how it looks stays in Edit Mode, per layout.
 --------------------------------------------------------------------------------
 
 local function Option(key, name, tooltip, after)
@@ -32,15 +32,25 @@ local function Items()
 		return items
 	end
 	-- defaults, not the saved values
-	local defaults = { hover = false, modifier = "NONE", holdMode = "OFF", holdDelay = 250, stickyClose = 6, mute = false, preview = false }
+	local defaults = { hover = false, modifier = "NONE", holdMode = "OFF", instant = false, wheelDelay = 150, holdDelay = 250, stickyClose = 6, mute = false, preview = false }
 	local function Make(key, name, tooltip, after)
 		local s = Option(key, name, tooltip, after)
 		s.default = defaults[key]
 		return s
 	end
+	-- kept with the bar, in the layout (as when it was chosen in Edit Mode),
+	-- so it isn't one of the options SetGo! keeps: no "settings" in its item
+	local style = SetGo.Pseudo("SETGO_FP_flyStyle", L.FLY_STYLE, L.FLY_STYLE_DESC, "LINE", function()
+		return ns.Layout().flyStyle
+	end, function(value)
+		ns.Layout().flyStyle = value
+		Relayout()
+	end)
 	local hover = Make("hover", L.HOVER, L.HOVER_DESC)
 	local modifier = Make("modifier", L.MODIFIER, L.MODIFIER_DESC)
 	local hold = Make("holdMode", L.HOLD_MODE, L.HOLD_DESC, Relayout)
+	local instant = Make("instant", L.INSTANT, L.INSTANT_DESC, Relayout)
+	local wheelDelay = Make("wheelDelay", L.WHEEL_DELAY, L.WHEEL_DELAY_DESC)
 	local delay = Make("holdDelay", L.HOLD_DELAY, L.HOLD_DELAY_DESC)
 	local close = Make("stickyClose", L.STICKY_CLOSE, L.STICKY_CLOSE_DESC)
 	local mute = Make("mute", L.MUTE, L.MUTE_DESC)
@@ -53,6 +63,22 @@ local function Items()
 			{ value = "CTRL", label = L.CTRL },
 			{ value = "ALT", label = L.ALT },
 		}
+	end
+	local function Styles()
+		return {
+			{ value = "LINE", label = L.STYLE_LINE },
+			{ value = "WHEEL", label = L.STYLE_WHEEL },
+		}
+	end
+	-- greyed: what does nothing with the ones chosen above it
+	local function Wheel()
+		return ns.Layout().flyStyle == "WHEEL"
+	end
+	local function CombatWheel()
+		return ns.Behavior().instant == true
+	end
+	local function NoCombatWheel()
+		return not CombatWheel()
 	end
 	local function HoldModes()
 		return {
@@ -74,13 +100,17 @@ local function Items()
 	items = {
 		{ kind = "note", name = L.PAGE_NOTE },
 		{ kind = "header", name = L.SEC_OPEN },
-		{ kind = "checkbox", setting = hover, settings = { hover }, name = L.HOVER, tooltip = L.HOVER_DESC },
-		{ kind = "dropdown", setting = modifier, settings = { modifier }, name = L.MODIFIER, tooltip = L.MODIFIER_DESC, options = Modifiers, indent = true },
-		{ kind = "dropdown", setting = hold, settings = { hold }, name = L.HOLD_MODE, tooltip = L.HOLD_DESC, options = HoldModes },
+		{ kind = "dropdown", setting = style, name = L.FLY_STYLE, tooltip = L.FLY_STYLE_DESC, options = Styles },
+		{ kind = "checkbox", setting = instant, settings = { instant }, name = L.INSTANT, tooltip = L.INSTANT_DESC },
+		{ kind = "slider", setting = wheelDelay, settings = { wheelDelay }, name = L.WHEEL_DELAY, tooltip = L.WHEEL_DELAY_DESC, indent = true,
+			options = { minValue = 0, maxValue = 600, steps = 12, formatters = Formatters(Seconds) }, disabled = NoCombatWheel },
+		{ kind = "dropdown", setting = hold, settings = { hold }, name = L.HOLD_MODE, tooltip = L.HOLD_DESC, options = HoldModes, disabled = CombatWheel },
 		{ kind = "slider", setting = delay, settings = { delay }, name = L.HOLD_DELAY, tooltip = L.HOLD_DELAY_DESC, indent = true,
-			options = { minValue = 150, maxValue = 600, steps = 9, formatters = Formatters(Seconds) } },
+			options = { minValue = 150, maxValue = 600, steps = 9, formatters = Formatters(Seconds) }, disabled = CombatWheel },
 		{ kind = "slider", setting = close, settings = { close }, name = L.STICKY_CLOSE, tooltip = L.STICKY_CLOSE_DESC, indent = true,
-			options = { minValue = 0, maxValue = 30, steps = 30, formatters = Formatters(Seconds) } },
+			options = { minValue = 0, maxValue = 30, steps = 30, formatters = Formatters(Seconds) }, disabled = CombatWheel },
+		{ kind = "checkbox", setting = hover, settings = { hover }, name = L.HOVER, tooltip = L.HOVER_DESC, disabled = Wheel },
+		{ kind = "dropdown", setting = modifier, settings = { modifier }, name = L.MODIFIER, tooltip = L.MODIFIER_DESC, options = Modifiers, indent = true, disabled = Wheel },
 		{ kind = "header", name = L.SEC_EXTRAS },
 		{ kind = "checkbox", setting = mute, settings = { mute }, name = L.MUTE, tooltip = L.MUTE_DESC },
 		{ kind = "checkbox", setting = preview, settings = { preview }, name = L.PREVIEW, tooltip = L.PREVIEW_DESC },

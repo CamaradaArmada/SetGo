@@ -1,4 +1,4 @@
-local ADDON = ...
+local ADDON, ns = ...
 
 --------------------------------------------------------------------------------
 -- LAYOUT: every size and distance in pixels, in one place, to fine tune by
@@ -13,6 +13,8 @@ local LAYOUT = {
 	-- Look "Soft": the damage meter's soft background
 	soft = {
 		body = { 12, 12, 6, 8 }, -- around the messages
+		expand = { 12, 12, 8, 8 }, -- around the expanded chat
+		expandBox = -4, -- from it down to the typing box (negative: closer)
 		editBox = { 0, 0, -4, -4 }, -- around the typing box
 		-- the typing box without and with the cursor in it
 		editBoxAlpha = { rest = 0.25, focus = 0.5 },
@@ -23,6 +25,8 @@ local LAYOUT = {
 	-- Look "Bordered": the tooltip's border
 	bordered = {
 		body = { 6, 2, 2, 0 }, -- around the messages
+		expand = { 0, 0, 0, 0 }, -- around the expanded chat
+		expandBox = -4, -- from it down to the typing box (negative: closer)
 		editBox = { -4, -4, -4, -4 }, -- around the typing box
 		-- around each tab. The bottom number sets the gap between the tabs
 		-- and the messages: lower it to open the gap, raise it to close it.
@@ -61,40 +65,25 @@ local L = {
 	FONT = "Chat font",
 	FONT_DESC = "The font of the chat messages, the typing box and the tab names. Only the game's own fonts. The size of the messages is the Chat text size option.",
 	FONT_BLIZZARD = "Blizzard default",
-	SPACING = "Space between lines",
-	SPACING_DESC = "Extra space between every line of chat, in pixels. Blizzard's chat has no way to space only whole messages.",
-	SEC_BACKGROUND = "Background",
-	BG_NOTE = "With the mouse over the chat, the background is Blizzard's: its Opacity, in the menu of each chat window, or 25% if that is lower.",
-	BG_ALPHA = "Background with the mouse away",
-	BG_ALPHA_DESC = "How visible the background is while the mouse is away from the chat. 100% is Blizzard's Opacity, in the menu of each chat window; 0% is fully transparent.",
-	SEC_TABS = "Tabs",
+	SEC_ALPHA = "Transparency",
+	ALPHA_NOTE = "How visible each one is while the mouse is away from the chat.",
+	BG_ALPHA = "Background",
+	BG_ALPHA_DESC = "How visible the background is while the mouse is away from the chat. 100% is Blizzard's Opacity, in the menu of each chat window; 0% is fully transparent. With the mouse over the chat it is Blizzard's Opacity, or 25% if that is lower.",
+	SEC_SIZE = "Text size",
 	TABS_NOTE = "How visible the tabs are while the mouse is away from the chat. Over the chat they are always fully visible.",
 	TAB_SELECTED = "Selected tab",
 	TAB_OTHER = "Other tabs",
 	TAB_SIZE = "Tab text size",
 	TAB_SIZE_DESC = "The size of the tab names. The tabs grow with it.",
-	GLOW = "Blizzard's glow on new messages",
-	GLOW_DESC = "A tab with an unread message flashes its name. This adds Blizzard's glow behind it.",
-	SEC_BUTTONS = "Buttons",
-	BUTTONS = "One settings button",
-	BUTTONS_DESC = "The main chat window keeps a single settings button inside the frame. Channels, social, text to speech and voice move into its menu. Turning this off reloads the interface.",
-	BUTTON_ALPHA = "Settings button",
-	BUTTON_ALPHA_DESC = "How visible the settings button is while the mouse is away from the chat.",
-	LEATRIX = "Leatrix Plus is hiding the chat buttons, so this is left to it. Turn off \"Hide chat buttons\" in Leatrix Plus to use this.",
 	MENU_CHANNELS = "Channels",
 	MENU_SOCIAL = "Social",
 	MENU_TTS = "Text to speech",
 	MENU_MUTE = "Mute microphone",
 	MENU_DEAFEN = "Mute voice chat",
-	CHANNELS = "Chat Board",
+	CHANNELS = "Expand the chat",
 	TAB_NEW = "Tab %d",
-	TAB_CREATE = "Create New",
 	TAB_HISTORY = "Keep history",
-	SIDE_CHANNELS = "Channels",
 	MENU_PIN = "When pinned",
-	PIN_FADE = "Messages fade after",
-	PIN_SECS = "%d seconds",
-	PIN_NEVER = "Never",
 	PIN_SOUND = "Alert sound",
 	PIN_SOUND_NONE = "None",
 	PIN_SOUND_WHISPER = "Whisper",
@@ -103,40 +92,18 @@ local L = {
 	PIN_FLASH = "Flash the game's icon on the task bar",
 	SIDE_WHISPERS = "Whispers",
 	NO_WHISPERS = "No whispers yet.",
-	CONV_TO = "To %s",
-	CONV_FAV = "Keep (favourite)",
-	CONV_UNFAV = "Stop keeping",
+	CONV_FAV = "Add to favorites",
+	CONV_UNFAV = "Remove from favorites",
 	CONV_CLOSE = "Close",
-	NOWHERE = "Nowhere to write",
 	MENU_SETTINGS = "Speak! settings",
-	DOT_DESC = "Choose where the box writes: the channels and chats this tab shows. Enter sends; a line starting with / goes to the chat as a command.",
-	HEAD_TIP = "Write in",
 	MENU_HIDE = "Hide from the main chat",
 	HIDE_NONE = "No addon has written in the chat this session.",
 	PRINT_COMMANDS = "Commands (/dump, /run)",
-	PIN = "Pin this tab",
-	UNPIN = "Unpin this tab",
-	PIN_HIDE = "Hide the window",
-	PIN_SHOW = "Show the window",
 	PIN_OPACITY = "Background opacity",
 	PIN_LOCK = "Lock the window",
-	PIN_CLOSE = "Close (unpins the tab)",
-	PIN_JUSTIFY = "Text alignment",
-	PIN_LEFT = "Left",
-	PIN_CENTER = "Centre",
-	PIN_RIGHT = "Right",
-	PIN_DESC = "With the Board closed, this tab stays on screen where the window is: only its new messages, over the game, each fading after a while (the cog, When pinned, sets the time, a sound and the task bar flash). Drag it anywhere; the grip at its bottom right resizes it; its cog, top right with the mouse over it, sets the background opacity and the text alignment and locks it; the eye at its bottom left (struck through while shown) hides it and shows it again. One tab at a time: pinning another unpins this one.",
-	CHANNELS_OFF = "Speak!: the Chat Board is switched off. Switch it on in Speak!'s page in SetGo!.",
-	SET_CHANNELS = "Chat Board",
-	SET_CHANNELS_DESC = "Keeps the messages for the Chat Board and shows it in the settings button's menu and on its key. Off, nothing is kept.",
-	SET_FONT = "Chat Board text size",
-	SET_FONT_DESC = "The size of the messages in the Chat Board and in a pinned tab. The font is the chat's.",
 	TAB_RENAME = "Rename...",
 	NAME_PROMPT = "Name of the tab:",
-	COG_TIP = "What this tab shows",
-	COG_TIP_DESC = "Its channels and the kinds of message. A right click on the main tab makes a new tab; drag a tab to move it.",
-	EMPTY_PICK = "This tab shows nothing yet. Choose its channels and messages in the cog, top right.",
-	NO_MENU = "Speak!: this game client has no menus for this.",
+	EMPTY_PICK = "This tab shows nothing yet. Right click its name, on the left, to choose its channels and messages.",
 	MENU_CHANNELS = "Channels",
 	ALL_CHANNELS = "All channels",
 	MENU_GAME = "Game messages",
@@ -175,13 +142,12 @@ local L = {
 	COPY_N = "Copy (%d)",
 	BACK = "Back",
 	COPY_HINT = "Ctrl+C to copy, Esc to go back.",
-	BINDING = "Open or close the Chat Board",
-	SEC_CHANNELS = "Chat Board",
-	CHANNELS_NOTE = "The Chat Board: a window for everything that isn\'t players talking to you: the public channels, system messages, loot, the output of commands and addons, and more. Speak! keeps them even when you take them out of the chat windows in Blizzard\'s menu, so the chat can stay for talking. Tabs work as in the chat (a right click on the main tab makes a new one, a right click renames); the cog in the window picks what each shows. Tick messages (or drag over them) to copy them; write in the box under it.",
-	KEY = "Key",
-	KEY_DESC = "Opens or closes the Chat Board. It is also in the menu of the settings button. While it is open, the chat's Enter key writes in its box.",
-	OFF_IN_SETGO = "Speak! is switched off for this character. Switch it on in SetGo!, Modules.",
-	POPUP_RELOAD = "Reload the interface to put Blizzard's chat buttons back?",
+	BINDING = "Expand the chat",
+	SEC_CHANNELS = "Expanded chat",
+	CHANNELS_NOTE = "A bigger window over the chat, with its tabs, your own tabs, your whispers and your friends online. It can show what the small chat doesn't, so that one can stay clean. Pin a tab to keep it on screen with the window closed.",
+	KEY = "Key to expand the chat",
+	KEY_DESC = "Expands the chat or closes it. Click, then press a key; right click clears it. It is also in the menu of the settings button.",
+	OFF_IN_SETGO = "Speak! is switched off. Switch it on in SetGo!'s Modules window or in the game's Options, AddOns, SetGo!.",
 	CHAT_SIZE = "Chat text size",
 	CHAT_SIZE_DESC = "One size for the messages in every chat window. Each window: every window keeps the size set in Blizzard's chat menu. Changing it reloads the interface.",
 	CHAT_SIZE_EACH = "Each window",
@@ -197,40 +163,25 @@ if GetLocale() == "ptBR" then
 	L.FONT = "Fonte do chat"
 	L.FONT_DESC = "A fonte das mensagens, da caixa de escrita e dos nomes dos separadores. Só as fontes do jogo. O tamanho das mensagens é a opção Tamanho do texto do chat."
 	L.FONT_BLIZZARD = "A da Blizzard"
-	L.SPACING = "Espaço entre linhas"
-	L.SPACING_DESC = "Espaço extra entre todas as linhas do chat, em píxeis. O chat da Blizzard não permite espaçar só as mensagens inteiras."
-	L.SEC_BACKGROUND = "Fundo"
-	L.BG_NOTE = "Com o rato por cima do chat, o fundo é o da Blizzard: a Opacidade, no menu de cada janela de chat, ou 25% se esta for menor."
-	L.BG_ALPHA = "Fundo com o rato fora"
-	L.BG_ALPHA_DESC = "Quão visível fica o fundo com o rato fora do chat. 100% é a Opacidade da Blizzard, no menu de cada janela de chat; 0% é totalmente transparente."
-	L.SEC_TABS = "Separadores"
+	L.SEC_ALPHA = "Transparência"
+	L.ALPHA_NOTE = "Quão visível fica cada um com o rato fora do chat."
+	L.BG_ALPHA = "Fundo"
+	L.BG_ALPHA_DESC = "Quão visível fica o fundo com o rato fora do chat. 100% é a Opacidade da Blizzard, no menu de cada janela de chat; 0% é totalmente transparente. Com o rato por cima do chat é a Opacidade da Blizzard, ou 25% se esta for menor."
+	L.SEC_SIZE = "Tamanho do texto"
 	L.TABS_NOTE = "Quão visíveis ficam os separadores com o rato fora do chat. Por cima do chat ficam sempre totalmente visíveis."
 	L.TAB_SELECTED = "Separador seleccionado"
 	L.TAB_OTHER = "Outros separadores"
 	L.TAB_SIZE = "Tamanho da letra dos separadores"
 	L.TAB_SIZE_DESC = "O tamanho dos nomes dos separadores. Os separadores crescem com ele."
-	L.GLOW = "Brilho da Blizzard nas mensagens novas"
-	L.GLOW_DESC = "Um separador com uma mensagem por ler faz piscar o nome. Isto junta o brilho da Blizzard por trás."
-	L.SEC_BUTTONS = "Botões"
-	L.BUTTONS = "Um só botão de definições"
-	L.BUTTONS_DESC = "A janela principal do chat fica com um só botão de definições, dentro da moldura. Canais, social, texto para fala e voz passam para o menu dele. Desligar isto recarrega a interface."
-	L.BUTTON_ALPHA = "Botão de definições"
-	L.BUTTON_ALPHA_DESC = "Quão visível fica o botão de definições com o rato fora do chat."
-	L.LEATRIX = "O Leatrix Plus está a esconder os botões do chat, por isso isto fica com ele. Desliga \"Hide chat buttons\" no Leatrix Plus para usares isto."
 	L.MENU_CHANNELS = "Canais"
 	L.MENU_SOCIAL = "Social"
 	L.MENU_TTS = "Texto para fala"
 	L.MENU_MUTE = "Silenciar o microfone"
 	L.MENU_DEAFEN = "Silenciar o chat de voz"
-	L.CHANNELS = "Quadro"
+	L.CHANNELS = "Expandir o chat"
 	L.TAB_NEW = "Separador %d"
-	L.TAB_CREATE = "Criar novo"
 	L.TAB_HISTORY = "Guardar histórico"
-	L.SIDE_CHANNELS = "Canais"
 	L.MENU_PIN = "Quando fixado"
-	L.PIN_FADE = "As mensagens desaparecem após"
-	L.PIN_SECS = "%d segundos"
-	L.PIN_NEVER = "Nunca"
 	L.PIN_SOUND = "Som de alerta"
 	L.PIN_SOUND_NONE = "Nenhum"
 	L.PIN_SOUND_WHISPER = "Sussurro"
@@ -239,40 +190,18 @@ if GetLocale() == "ptBR" then
 	L.PIN_FLASH = "Piscar o ícone do jogo na barra de tarefas"
 	L.SIDE_WHISPERS = "Sussurros"
 	L.NO_WHISPERS = "Ainda não há sussurros."
-	L.CONV_TO = "Para %s"
-	L.CONV_FAV = "Guardar (favorito)"
-	L.CONV_UNFAV = "Deixar de guardar"
+	L.CONV_FAV = "Pôr nos favoritos"
+	L.CONV_UNFAV = "Tirar dos favoritos"
 	L.CONV_CLOSE = "Fechar"
-	L.NOWHERE = "Sem onde escrever"
 	L.MENU_SETTINGS = "Definições do Speak!"
-	L.DOT_DESC = "Escolhe onde a caixa escreve: os canais e as conversas que este separador mostra. Enter envia; uma linha começada por / vai para o chat como comando."
-	L.HEAD_TIP = "Escrever em"
 	L.MENU_HIDE = "Esconder do chat principal"
 	L.HIDE_NONE = "Nenhum addon escreveu no chat nesta sessão."
 	L.PRINT_COMMANDS = "Comandos (/dump, /run)"
-	L.PIN = "Fixar este separador"
-	L.UNPIN = "Soltar este separador"
-	L.PIN_HIDE = "Esconder a janela"
-	L.PIN_SHOW = "Mostrar a janela"
 	L.PIN_OPACITY = "Opacidade do fundo"
 	L.PIN_LOCK = "Trancar a janela"
-	L.PIN_CLOSE = "Fechar (solta o separador)"
-	L.PIN_JUSTIFY = "Alinhamento do texto"
-	L.PIN_LEFT = "À esquerda"
-	L.PIN_CENTER = "Ao centro"
-	L.PIN_RIGHT = "À direita"
-	L.PIN_DESC = "Com o Quadro fechado, este separador fica no ecrã onde a janela está: só as mensagens novas, por cima do jogo, cada uma a desaparecer passado um tempo (o cog, Quando fixado, escolhe o tempo, um som e o piscar na barra de tarefas). Arrasta-o para onde quiseres; a pega no canto de baixo à direita muda o tamanho; o cog, em cima à direita com o rato por cima, escolhe a opacidade do fundo e o alinhamento do texto e tranca-o; o olho no canto de baixo à esquerda (riscado enquanto se vê) esconde-o e volta a mostrá-lo. Um separador de cada vez: fixar outro solta este."
-	L.CHANNELS_OFF = "Speak!: o Quadro está desligado. Liga-o na página do Speak!, no SetGo!."
-	L.SET_CHANNELS = "Quadro"
-	L.SET_CHANNELS_DESC = "Guarda as mensagens para o Quadro e mostra-o no menu do botão de definições e na sua tecla. Desligado, não guarda nada."
-	L.SET_FONT = "Tamanho da letra do Quadro"
-	L.SET_FONT_DESC = "O tamanho das mensagens no Quadro e num separador fixado. A fonte é a do chat."
 	L.TAB_RENAME = "Renomear..."
 	L.NAME_PROMPT = "Nome do separador:"
-	L.COG_TIP = "O que este separador mostra"
-	L.COG_TIP_DESC = "Os canais e os tipos de mensagem. O clique direito no separador principal cria um separador novo; arrasta um separador para o mudar de sítio."
-	L.EMPTY_PICK = "Este separador ainda não mostra nada. Escolhe os canais e as mensagens no cog, em cima à direita."
-	L.NO_MENU = "Speak!: este cliente do jogo não tem menus para isto."
+	L.EMPTY_PICK = "Este separador ainda não mostra nada. Clica com o botão direito no nome dele, à esquerda, para escolheres os canais e as mensagens."
 	L.MENU_CHANNELS = "Canais"
 	L.ALL_CHANNELS = "Todos os canais"
 	L.MENU_GAME = "Mensagens do jogo"
@@ -311,13 +240,12 @@ if GetLocale() == "ptBR" then
 	L.COPY_N = "Copiar (%d)"
 	L.BACK = "Voltar"
 	L.COPY_HINT = "Ctrl+C para copiar, Esc para voltar."
-	L.BINDING = "Abrir ou fechar o Quadro"
-	L.SEC_CHANNELS = "Quadro"
-	L.CHANNELS_NOTE = "O Quadro: uma janela para tudo o que não são jogadores a falar contigo: os canais públicos, as mensagens de sistema, o saque, o que os comandos e os addons escrevem, e mais. O Speak! guarda-os mesmo quando os tiras das janelas de chat no menu da Blizzard, para o chat ficar para as conversas. Os separadores funcionam como no chat (o clique direito no separador principal cria um novo, o clique direito muda o nome); o cog na janela escolhe o que cada um mostra. Marca mensagens (ou arrasta por cima delas) para as copiar; escreve na caixa por baixo dela."
-	L.KEY = "Tecla"
-	L.KEY_DESC = "Abre ou fecha o Quadro. Também está no menu do botão de definições. Enquanto está aberto, a tecla Enter do chat escreve na caixa dele."
-	L.OFF_IN_SETGO = "O Speak! está desligado nesta personagem. Liga-o no SetGo!, Módulos."
-	L.POPUP_RELOAD = "Recarregar a interface para repor os botões do chat da Blizzard?"
+	L.BINDING = "Expandir o chat"
+	L.SEC_CHANNELS = "Chat expandido"
+	L.CHANNELS_NOTE = "Uma janela maior por cima do chat, com os separadores dele, os teus, os sussurros e os amigos online. Pode mostrar o que o chat pequeno não mostra, para esse ficar limpo. Fixa um separador para o teres no ecrã com a janela fechada."
+	L.KEY = "Tecla para expandir o chat"
+	L.KEY_DESC = "Expande o chat ou fecha-o. Clica e carrega numa tecla; clique direito para a limpar. Também está no menu do botão de definições."
+	L.OFF_IN_SETGO = "O Speak! está desligado. Liga-o na janela Módulos do SetGo! ou nas Opções do jogo, AddOns, SetGo!."
 	L.CHAT_SIZE = "Tamanho do texto do chat"
 	L.CHAT_SIZE_DESC = "Um só tamanho para as mensagens de todas as janelas do chat. Cada janela: cada uma fica com o tamanho escolhido no menu do chat da Blizzard. Mudar isto recarrega a interface."
 	L.CHAT_SIZE_EACH = "Cada janela"
@@ -344,8 +272,8 @@ BINDING_NAME_SETGO_SPEAK_CHANNELS = L.BINDING
 --     buttons move into its menu through Blizzard's menu API.
 --   Channels: a big window with the public channels, kept by Speak! even
 --     when they are out of the chat windows. In the cog's menu and on a key.
--- SetGoSpeakDB: look, font, spacing, bgAlpha, tabSelected, tabOther,
---   tabSize, glow, buttons, buttonAlpha
+-- SetGoSpeakDB: look, font, bgAlpha, tabSelected, tabOther,
+--   tabSize
 -- SetGoSpeakCharDB: history (the Channels window's messages)
 -- SetGoSpeakDB.tabs: the Channels window's tabs
 --------------------------------------------------------------------------------
@@ -369,9 +297,9 @@ local function BlizzardTabSize()
 end
 
 local DEFAULTS = {
-	look = "bordered", font = "BLIZZARD", spacing = 0, bgAlpha = 0.5,
-	tabSelected = 0.5, tabOther = 0.25, tabSize = 12, glow = true,
-	buttons = true, buttonAlpha = 0.5, channels = true, channelsFont = 14, chatSize = 0,
+	look = "bordered", font = "BLIZZARD", bgAlpha = 0.5,
+	tabSelected = 0.5, tabOther = 0.25, tabSize = 12,
+	chatSize = 0,
 }
 
 local function Get(key)
@@ -816,6 +744,44 @@ end
 -- Font
 --------------------------------------------------------------------------------
 
+-- A font file set by an addon has only its own letters: Friz Quadrata, no
+-- Cyrillic. The file for a text with others: the chat's own for Cyrillic and
+-- Greek, the game's for Korean and Chinese. nil: any will do.
+function Skin.FileFor(text)
+	if type(text) ~= "string" or issecretvalue and issecretvalue(text) then
+		return nil
+	end
+	if text:find("[\206-\211][\128-\191]") then
+		return "Fonts\\ARIALN.TTF"
+	elseif text:find("[\234-\237][\128-\191][\128-\191]") then
+		return "Fonts\\2002.TTF"
+	elseif text:find("[\227-\233][\128-\191][\128-\191]") then
+		return "Fonts\\ARHei.ttf"
+	end
+end
+
+-- a message frame: each line in the file its text needs, after the game has
+-- filled them. The lines are used again for other texts: changed ones go back.
+local otherFile, watched = setmetatable({}, { __mode = "k" }), {}
+function Skin.Alphabets(frame)
+	if watched[frame] or not frame.AddOnDisplayRefreshedCallback then
+		return
+	end
+	watched[frame] = true
+	frame:AddOnDisplayRefreshedCallback(function(f)
+		for _, line in ipairs(f.visibleLines or {}) do
+			local file = line.messageInfo and Skin.FileFor(line.messageInfo.message)
+			if file or otherFile[line] then
+				local own, size, flags = f:GetFont()
+				if own and size then
+					line:SetFont(file or own, size, flags or "")
+					otherFile[line] = file
+				end
+			end
+		end
+	end)
+end
+
 local original = {} -- [fontInstance] = Blizzard's file, to go back to
 
 -- forceSize: the messages' size (Chat text size), else the object's own
@@ -837,6 +803,44 @@ local function SetFontOn(object, forceSize)
 	end
 end
 
+-- the box to write in, and the name before it ("To ...:"): in the file their
+-- letters need. A name the game hides from addons can have any: the chat's
+-- own font. With Blizzard's font there is nothing to do.
+local function BoxFont(object)
+	local own = FontFile()
+	local file, size, flags = object:GetFont()
+	if not (own and file and size) then
+		return
+	end
+	local text = object:GetText()
+	local want
+	if issecretvalue and issecretvalue(text) then
+		want = "Fonts\\ARIALN.TTF"
+	else
+		want = Skin.FileFor(text) or own
+	end
+	if want:lower() ~= file:lower() then
+		object:SetFont(want, size, flags)
+	end
+end
+
+local boxesWatched = {}
+function Skin.WatchBox(box)
+	if not boxesWatched[box] then
+		boxesWatched[box] = true
+		box:HookScript("OnTextChanged", BoxFont)
+		if box.header then
+			-- before Blizzard measures it to place the text after it
+			hooksecurefunc(box.header, "SetText", BoxFont)
+			hooksecurefunc(box.header, "SetFormattedText", BoxFont)
+		end
+	end
+	BoxFont(box)
+	if box.header then
+		BoxFont(box.header)
+	end
+end
+
 -- Chat text size: one size for every window's messages (0: each window
 -- keeps Blizzard's own). Set on the window only, not saved in Blizzard's
 -- chat settings, so going back to 0 (and a reload) gives each window its
@@ -848,6 +852,19 @@ local function ChatSize()
 	end
 end
 
+-- the text goes out softly at the top of a message frame instead of being
+-- cut: a gradient on what holds its lines, so the background stays whole
+-- Only for windows of ours: on Blizzard's chat windows it left a tab with none
+-- of its text drawn, now and then, even set again each time the tab opened.
+function Skin.TopFade(frame)
+	local lines = frame.FontStringContainer
+	if not (lines and lines.SetAlphaGradient and CreateVector2D) then
+		return
+	end
+	local _, size = frame:GetFont()
+	lines:SetAlphaGradient(0, CreateVector2D(0, (size or 14) * 2))
+end
+
 local Tabs -- forward
 
 local function ApplyFont(name)
@@ -856,12 +873,14 @@ local function ApplyFont(name)
 		return
 	end
 	SetFontOn(frame, ChatSize())
+	Skin.Alphabets(frame)
 	local box = _G[name .. "EditBox"]
 	if box then
 		SetFontOn(box)
 		if box.header then
 			SetFontOn(box.header)
 		end
+		Skin.WatchBox(box)
 	end
 	if Tabs then
 		Tabs.Font(name)
@@ -1045,7 +1064,7 @@ end
 function Tabs.Glow()
 	for tab in pairs(boxes) do
 		if tab.glow then
-			tab.glow:SetTexture(Get("glow") and GLOW_FILE or nil)
+			tab.glow:SetTexture(GLOW_FILE)
 		end
 	end
 end
@@ -1086,10 +1105,13 @@ local Channels = {}
 -- everything else of the Board stays inside this block (Lua allows only so
 -- many locals in one file's main body)
 do
-local ICON = "Interface\\Icons\\ui_chat" -- the module's icon, as in its .toc
-local KEEP_SESSION = 500 -- per kind (or channel) while playing
-local KEEP_SAVED = 100 -- per kind (or channel) between sessions
-local KEEP_AGE = 3600 -- older than this (seconds) is dropped at login
+-- how many messages: per kind (or channel), and per person for whispers;
+-- between sessions, and how old (seconds) they can be at login. A
+-- favourite's whispers have no age.
+local KEEP = {
+	chat = { session = 1000, saved = 300, age = 86400 },
+	whisper = { session = 500, saved = 200, age = 30 * 86400 },
+}
 
 -- the kinds of message, in the cog's order, with their chat events. The
 -- game's go in a new main tab; the players' are there to choose.
@@ -1150,20 +1172,39 @@ local WHOLE = {
 	BG_SYSTEM_HORDE = true, BG_SYSTEM_ALLIANCE = true, BG_SYSTEM_NEUTRAL = true, TEXT_EMOTE = true, PRINT = true,
 }
 
-local history = {} -- [source] = { entries, oldest first }; a source is a kind or "C:<channel>"
+local history = {} -- [source] = { entries, oldest first }; a source is a kind, "C:<channel>" or "W:<person>"
 local everything = {} -- every entry, oldest first
 local order = {} -- channel names, in the order they were first heard
 local seq = 0
 
+local function Secret(...)
+	local secret = issecretvalue
+	if not secret then
+		return false
+	end
+	for i = 1, select("#", ...) do
+		if secret((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
 -- whispers: one conversation per person ("with": the name, or "BN:" and the
--- Battle.net id). Favourites (not Battle.net: its ids change between
--- sessions) keep their messages; the others go at logout.
-local convs = {} -- [with] = { with, name, short, class, bn, fav, unread, at, closed }
+-- BattleTag). Kept between sessions (KEEP), the closed ones aside. bn is the
+-- Battle.net id, another one each session: 0 until this one's is known (Names).
+local convs = {} -- [with] = { with, name, short, class, guid, bn, fav, unread, at, closed }
 local function Conversation(with, name, class, bn)
 	local c = convs[with]
 	if not c then
 		c = { with = with }
 		convs[with] = c
+	end
+	if c.bn == 0 and bn and bn ~= 0 then
+		-- the messages from before, under the name of this session
+		for _, entry in ipairs(name and history["W:" .. with] or {}) do
+			entry.author = name
+		end
 	end
 	if name and name ~= "" then
 		c.name = name
@@ -1173,6 +1214,55 @@ local function Conversation(with, name, class, bn)
 	c.bn = bn or c.bn
 	c.closed = nil
 	return c
+end
+
+-- a Battle.net friend's conversation, by BattleTag; by the session's id when
+-- the game doesn't tell it, and then it isn't kept (Lasts)
+local tags = {} -- [Battle.net id] = BattleTag
+local function BNKey(id, tag)
+	if tag == nil and not tags[id] and C_BattleNet and C_BattleNet.GetAccountInfoByID then
+		local info = C_BattleNet.GetAccountInfoByID(id)
+		tag = info and info.battleTag
+	end
+	if not Secret(tag) and type(tag) == "string" and tag:find("#", 1, true) then
+		tags[id] = tag
+	end
+	return "BN:" .. (tags[id] or id)
+end
+
+local function Lasts(with)
+	return not with:find("^BN:") or with:find("#", 1, true) ~= nil
+end
+
+-- "Name" of "BN:Name#1234": the name the game gives (Battle.net's own) is
+-- only good for the session
+local function TagName(with)
+	return with:match("^BN:(.-)#")
+end
+
+-- the kept conversations with Battle.net friends: this session's id and
+-- name. True if any was found.
+local function Names()
+	local wait = false
+	for _, c in pairs(convs) do
+		wait = wait or c.bn == 0 and not c.closed
+	end
+	if not (wait and BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo) then
+		return false
+	end
+	local found = false
+	for i = 1, BNGetNumFriends() or 0 do
+		local info = C_BattleNet.GetFriendAccountInfo(i)
+		if info and info.bnetAccountID and not Secret(info.accountName, info.bnetAccountID) and info.accountName then
+			local with = BNKey(info.bnetAccountID, info.battleTag)
+			local c = convs[with]
+			if c and c.bn == 0 and not c.closed then
+				Conversation(with, info.accountName, nil, info.bnetAccountID)
+				found = true
+			end
+		end
+	end
+	return found
 end
 
 local function Plain(text)
@@ -1224,9 +1314,7 @@ local function ChannelKey(name)
 	return name:match("^(.-) %- ") or name
 end
 
--- forward: the window, when it is open, takes the new message
-local OnNew
-local Alert -- forward: the pinned tab's sound
+local Alert -- forward: a pinned tab's sound
 
 local function Add(entry, live)
 	seq = seq + 1
@@ -1234,34 +1322,20 @@ local function Add(entry, live)
 	if entry.chan then
 		AddChannel(entry.chan)
 	end
-	local list = history[entry.src]
+	local source = entry.with and ("W:" .. entry.with) or entry.src
+	local list = history[source]
 	if not list then
 		list = {}
-		history[entry.src] = list
+		history[source] = list
 	end
 	list[#list + 1] = entry
 	everything[#everything + 1] = entry
-	local dropped
-	if #list > KEEP_SESSION then
-		dropped = table.remove(list, 1)
-		Remove(everything, dropped)
+	if #list > (entry.with and KEEP.whisper or KEEP.chat).session then
+		Remove(everything, table.remove(list, 1))
 	end
-	if live and OnNew then
-		OnNew(entry, dropped)
+	if live and Channels.watch then
+		Channels.watch(entry)
 	end
-end
-
-local function Secret(...)
-	local secret = issecretvalue
-	if not secret then
-		return false
-	end
-	for i = 1, select("#", ...) do
-		if secret((select(i, ...))) then
-			return true
-		end
-	end
-	return false
 end
 
 local function ClassOf(guid)
@@ -1310,23 +1384,21 @@ local function OnMessage(event, text, author, _, _, _, _, _, _, _, _, _, guid, b
 		kind = kind, src = group, r = r, g = g, b = b,
 	}
 	-- a whisper, to or from someone: their conversation
-	local conv
 	if group == "WHISPER" or group == "BN_WHISPER" then
 		local bn = group == "BN_WHISPER" and type(bnID) == "number" and bnID or nil
-		local with = bn and ("BN:" .. bn) or entry.author
+		local with = bn and BNKey(bn) or entry.author
 		if with ~= "" then
-			conv = Conversation(with, entry.author, entry.class, bn)
+			local conv = Conversation(with, entry.author, entry.class, bn)
 			conv.at = time()
+			conv.guid = type(guid) == "string" and not Secret(guid) and guid ~= "" and guid or conv.guid
 			if kind == "WHISPER" or kind == "BN_WHISPER" then
-				conv.unread = true
+				-- how many
+				conv.unread = (tonumber(conv.unread) or 0) + 1
 			end
 			entry.with = with
 		end
 	end
 	Add(entry, true)
-	if conv and Channels.Heard then
-		Channels.Heard(conv)
-	end
 end
 
 -- a line written to the main chat window outside a chat event: print, /dump
@@ -1397,10 +1469,17 @@ local function Load(saved)
 	end
 	local now = time()
 	local all = {}
+	local function Fresh(e)
+		local c = e.with and convs[e.with]
+		if c and c.fav then
+			return true
+		end
+		return now - e.t <= (e.with and KEEP.whisper or KEEP.chat).age
+	end
 	for _, list in pairs(saved) do
 		if type(list) == "table" then
 			for _, e in ipairs(list) do
-				if type(e) == "table" and type(e.text) == "string" and type(e.t) == "number" and now - e.t <= KEEP_AGE then
+				if type(e) == "table" and type(e.text) == "string" and type(e.t) == "number" and Fresh(e) then
 					-- kept before the other kinds: a channel
 					if not e.src then
 						e.chan = ChannelKey(type(e.chan) == "string" and e.chan or "?")
@@ -1425,12 +1504,12 @@ end
 local function Save(wanted)
 	local out = {}
 	for src, list in pairs(history) do
-		local first = math.max(1, #list - KEEP_SAVED + 1)
+		local first = math.max(1, #list - (list[1] and list[1].with and KEEP.whisper or KEEP.chat).saved + 1)
 		local keep = {}
 		for i = first, #list do
 			local e = list[i]
 			keep[#keep + 1] = (not wanted or wanted(e)) and {
-				t = e.t, seq = e.seq, text = e.text, author = e.author, class = e.class, kind = e.kind,
+				t = e.t, seq = e.seq, text = e.text, author = e.with and TagName(e.with) or e.author, class = e.class, kind = e.kind,
 				src = e.src, chan = e.chan, index = e.index, r = e.r, g = e.g, b = e.b, with = e.with,
 			} or nil
 		end
@@ -1514,15 +1593,19 @@ local function Name(entry)
 	return "|Hplayer:" .. author .. "|h" .. shown .. "|h"
 end
 
-local function Line(entry, terms)
-	local line = "|cff" .. Hex(entry.r, entry.g, entry.b)
+-- bare: without who and where, for one that follows another of theirs
+-- white: in a bubble, which has the colour and the time itself
+local function Line(entry, terms, bare, white)
+	local line = "|cff" .. (white and "ffffff" or Hex(entry.r, entry.g, entry.b))
 	local parts = {}
-	if CHAT_TIMESTAMP_FORMAT and BetterDate then
+	if not white and CHAT_TIMESTAMP_FORMAT and BetterDate then
 		parts[#parts + 1] = BetterDate(CHAT_TIMESTAMP_FORMAT, entry.t)
 	end
 	local text = Mark(entry.text, terms or {}, line)
 	local name = Name(entry)
-	if entry.kind == "CHANNEL" then
+	if bare then
+		parts[#parts + 1] = text
+	elseif entry.kind == "CHANNEL" then
 		parts[#parts + 1] = entry.index and ("[%d. %s] "):format(entry.index, entry.chan) or ("[" .. entry.chan .. "] ")
 		parts[#parts + 1] = "[" .. name .. "]: "
 		parts[#parts + 1] = text
@@ -1543,6 +1626,21 @@ local function Line(entry, terms)
 	-- in a font string |r goes back to white, not to the message's colour
 	full = full:gsub("|r", "|r" .. line)
 	return line .. full .. "|r"
+end
+
+-- does b go with a, the message before it: the same person in the same place
+-- within five minutes (then bare is true too: no need to say who again), or
+-- two lines of the game's own
+local function Follows(a, b)
+	if not a then
+		return false, false
+	end
+	local plain, before = WHOLE[b.kind] or (b.author or "") == "", WHOLE[a.kind] or (a.author or "") == ""
+	if plain or before then
+		return plain and before or false, false
+	end
+	local same = a.kind == b.kind and a.author == b.author and a.chan == b.chan and b.t - a.t <= 300
+	return same, same and SPOKEN[b.kind] and not NAMED[b.kind] and b.kind ~= "EMOTE" or false
 end
 
 --------------------------------------------------------------------------------
@@ -1583,179 +1681,11 @@ local function TabList()
 	return tabs
 end
 
-local W = {
-	tab = 1, -- the tab shown
-	filter = {}, -- [tab] = the search, this session only
-	selected = {}, -- [entry] = true
-	heights = {}, -- [entry] = { width, height }
-}
-
-local function Button(parent, text, width)
-	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width or 110, 22)
-	b:SetText(text)
-	return b
-end
-
-local EDIT_COG = "common-dropdown-a-button-settings-%sshadowless"
--- the pin: Blizzard's lock (the action bars'), shut while the tab is pinned
-local LOCK_ON = "Interface\\Buttons\\LockButton-Locked-Up"
-local LOCK_OFF = "Interface\\Buttons\\LockButton-Unlocked-Up"
-local LOCK_HIGHLIGHT = "Interface\\Buttons\\LockButton-Border"
--- the raid tools plain eye; the first one the game has
-local ART = {
-	eye = { "GM-icon-visible", "RaidFrame-Icon-Visible", "UI-HUD-RaidFrame-Visible" },
-	-- the same eye struck through: shown while the window is (a click hides it)
-	eyeOff = { "GM-icon-visibleDis", "GM-icon-invisible", "RaidFrame-Icon-Hidden", "UI-HUD-RaidFrame-Hidden" },
-	-- the friends list's pin; grey while not pinned
-	pin = "friends-icon-pinned",
-}
-local EYE_REST = 0.4
-local EYE_FILE = "Interface\\LFGFrame\\LFG-Eye"
-local ROW_PAD = 4
-local CHECK = 20
-local FRAME_W, FRAME_H, BOX_H = 420, 516, 36
-local HEAD_W = 120 -- the channel's dropdown
-
-local function CurrentTab()
-	local tabs = TabList()
-	if not tabs[W.tab] then
-		W.tab = 1
-	end
-	return tabs[W.tab]
-end
-
 local function InTab(tab, entry)
 	if entry.kind == "CHANNEL" then
 		return not tab.channels or tab.channels[entry.chan] and true or false
 	end
 	return tab.types[entry.src] and true or false
-end
-
--- shows nothing at all: no channel and no kind ticked
-local function Nothing(tab)
-	if not tab.channels or next(tab.channels) then
-		return false
-	end
-	return next(tab.types) == nil
-end
-
-local function FontSize()
-	return Get("channelsFont")
-end
-
-local channelFont = CreateFont("SetGoSpeakChannelsFont")
-
-local function SetupFont()
-	local file, _, flags = ChatFontNormal:GetFont()
-	channelFont:CopyFontObject(ChatFontNormal)
-	channelFont:SetFont(FontFile() or file, FontSize(), flags)
-	channelFont:SetJustifyH("LEFT")
-	W.heights = {}
-end
-
-local function TextWidth()
-	local box = W.frame and W.frame.list
-	return math.max(100, (box and box:GetWidth() or 380) - CHECK - ROW_PAD * 3)
-end
-
--- the height of a message once wrapped, measured on a hidden font string
-local function Height(entry)
-	local width = TextWidth()
-	local h = W.heights[entry]
-	if h and h[1] == width then
-		return h[2]
-	end
-	local measure = W.frame.measure
-	measure:SetWidth(width)
-	measure:SetText(Line(entry))
-	local height = math.max(CHECK, math.ceil(measure:GetStringHeight()) + ROW_PAD * 2)
-	W.heights[entry] = { width, height }
-	return height
-end
-
-local function Count()
-	local n = 0
-	for _ in pairs(W.selected) do
-		n = n + 1
-	end
-	return n
-end
-
-local function UpdateCount()
-	local f = W.frame
-	if f then
-		local n = Count()
-		f.copy:SetText(L.COPY_N:format(n))
-		f.copy:SetEnabled(n > 0)
-	end
-end
-
-local function AtEnd(box)
-	if box.IsAtEnd then
-		return box:IsAtEnd()
-	end
-	return (box:GetScrollPercentage() or 1) >= 0.999
-end
-
-local function ToEnd(box)
-	box:ScrollToEnd(ScrollBoxConstants and ScrollBoxConstants.NoScrollInterpolation)
-end
-
-local function ShowEmpty()
-	local f = W.frame
-	local show = f.provider:GetSize() == 0 and not f.copyView:IsShown()
-	f.empty:SetText(W.mode == "whispers" and (W.conv and L.EMPTY or L.NO_WHISPERS)
-		or Nothing(CurrentTab()) and L.EMPTY_PICK or L.EMPTY)
-	f.empty:SetShown(show)
-end
-
--- the search: a message needs one of its words (when there are any), marked
--- in gold
-local function Wanted(entry)
-	return Matches(entry, W.terms)
-end
-
--- the list for the tab and the search
--- what the list shows: the conversation open, else the tab
-local function Shows(entry)
-	if W.mode == "whispers" then
-		return W.conv ~= nil and entry.with == W.conv
-	end
-	return InTab(CurrentTab(), entry)
-end
-
--- each tab and each conversation keeps its own search
-local function FilterKey()
-	return W.conv or W.tab
-end
-
-local function Fill()
-	local f = W.frame
-	W.terms = Terms(W.filter[FilterKey()])
-	W.marks = W.terms
-	local list = {}
-	for _, e in ipairs(everything) do
-		if Shows(e) and Wanted(e) then
-			list[#list + 1] = e
-		end
-	end
-	f.provider = CreateDataProvider(list)
-	f.list:SetDataProvider(f.provider)
-	ToEnd(f.list)
-	ShowEmpty()
-	if Channels.Dots then
-		Channels.Dots()
-	end
-end
-
-local function RefreshTicks()
-	local f = W.frame
-	f.list:ForEachFrame(function(row)
-		row.check:SetChecked(W.selected[row.entry] and true or false)
-		row.mark:SetShown(W.selected[row.entry] and true or false)
-	end)
-	UpdateCount()
 end
 
 -- a new message on the pinned tab: its sound (not more than one every 10
@@ -1780,160 +1710,6 @@ function Alert(tab)
 		FlashClientIcon()
 	end
 end
-
-function OnNew(entry, dropped)
-	local f = W.frame
-	if dropped then
-		W.selected[dropped] = nil
-		W.heights[dropped] = nil
-	end
-	local view = W.view
-	if view and view:IsShown() and view.tab and InTab(view.tab, entry) then
-		view.text:AddMessage(Line(entry))
-		if not db.pinHidden then
-			Alert(view.tab)
-		end
-	end
-	if not (f and f:IsShown() and f.provider) then
-		return
-	end
-	if dropped then
-		local i = f.provider:FindIndex(dropped)
-		if i then
-			f.provider:RemoveIndex(i)
-		end
-		UpdateCount()
-	end
-	if Shows(entry) and Wanted(entry) then
-		local follow = AtEnd(f.list)
-		f.provider:Insert(entry)
-		if follow then
-			ToEnd(f.list)
-		end
-	end
-	ShowEmpty()
-end
-
--- every message between two (in the list shown) set to one value
-local function SetRange(a, b, on)
-	local f = W.frame
-	local from, to = f.provider:FindIndex(a), f.provider:FindIndex(b)
-	if not (from and to) then
-		return
-	end
-	if from > to then
-		from, to = to, from
-	end
-	for i = from, to do
-		W.selected[f.provider:Find(i)] = on or nil
-	end
-end
-
--- tick or untick; with Shift, everything from the last one ticked
-local function Toggle(entry)
-	if IsShiftKeyDown() and W.last and W.last ~= entry then
-		SetRange(W.last, entry, not W.selected[entry])
-	else
-		W.selected[entry] = (not W.selected[entry]) or nil
-	end
-	W.last = entry
-	RefreshTicks()
-end
-
--- click and drag: the messages passed over take the first one's new value
-local function DragStart(row)
-	W.drag = { start = row.entry, on = not W.selected[row.entry] }
-end
-
-local function DragOver(row)
-	local d = W.drag
-	if not (d and IsMouseButtonDown("LeftButton")) or row.entry == d.start then
-		return
-	end
-	d.moved = true
-	SetRange(d.start, row.entry, d.on)
-	W.last = row.entry
-	RefreshTicks()
-end
-
-local function DragEnd()
-	if W.drag and W.drag.moved then
-		W.dragEnded = GetTime()
-	end
-	W.drag = nil
-end
-
-local function InitRow(row, entry)
-	if not row.text then
-		row:RegisterForClicks("LeftButtonUp")
-		row.mark = row:CreateTexture(nil, "BACKGROUND")
-		row.mark:SetAllPoints()
-		row.mark:SetColorTexture(1, 0.82, 0, 0.15)
-		row.hover = row:CreateTexture(nil, "HIGHLIGHT")
-		row.hover:SetAllPoints()
-		row.hover:SetColorTexture(1, 1, 1, 0.06)
-		row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-		row.check:SetSize(CHECK, CHECK)
-		row.check:SetPoint("TOPLEFT", 2, -1)
-		row.check:SetScript("OnClick", function(self)
-			Toggle(self:GetParent().entry)
-		end)
-		row.text = row:CreateFontString(nil, "ARTWORK")
-		row.text:SetFontObject(channelFont)
-		row.text:SetPoint("TOPLEFT", row.check, "TOPRIGHT", ROW_PAD, -ROW_PAD + 2)
-		row.text:SetJustifyH("LEFT")
-		row.text:SetWordWrap(true)
-		-- long words and links break too, instead of being cut
-		if row.text.SetNonSpaceWrap then
-			row.text:SetNonSpaceWrap(true)
-		end
-		-- names and items work as in the chat: a name opens a whisper (right
-		-- click: Blizzard's menu), an item its tooltip
-		row:SetHyperlinksEnabled(true)
-		row:SetScript("OnHyperlinkClick", function(self, link, text, button)
-			self.linkAt = GetTime()
-			if SetItemRef then
-				SetItemRef(link, text, button)
-			end
-		end)
-		row:SetScript("OnMouseDown", function(self, button)
-			if button == "LeftButton" then
-				DragStart(self)
-			end
-		end)
-		row:SetScript("OnMouseUp", DragEnd)
-		row:SetScript("OnEnter", DragOver)
-		-- a click ticks it, unless it was on a name or an item, or ended a drag
-		row:SetScript("OnClick", function(self)
-			C_Timer.After(0, function()
-				local now = GetTime()
-				if self.linkAt and now - self.linkAt < 0.1 then
-					return
-				end
-				if W.dragEnded and now - W.dragEnded < 0.1 then
-					return
-				end
-				Toggle(self.entry)
-			end)
-		end)
-	end
-	row.entry = entry
-	-- the very width its height was measured at
-	row.text:SetWidth(TextWidth())
-	row.text:SetText(Line(entry, W.marks))
-	local on = W.selected[entry] and true or false
-	row.check:SetChecked(on)
-	row.mark:SetShown(on)
-end
-
---------------------------------------------------------------------------------
--- Tabs and their menus: as in the chat, a right click on the main tab makes a
--- new one; the cog picks what the tab shows
---------------------------------------------------------------------------------
-
-local Menus = {}
-local Input -- the typing box under the window, below
-local TabDragStart, TabDragStop
 
 -- a name or words, in Blizzard's pop-up with a box
 StaticPopupDialogs["SETGO_SPEAK_TEXT"] = {
@@ -1990,127 +1766,8 @@ local function ChannelChoices()
 	return order
 end
 
-local function Changed()
-	Channels.Tabs()
-	Fill()
-end
-
-local function Rename(i)
-	local tab = TabList()[i]
-	Ask(L.NAME_PROMPT, tab.name, function(text)
-		if text ~= "" then
-			tab.name = text
-			Changed()
-		end
-	end)
-end
-
-local function Delete(i)
-	local tabs = TabList()
-	if i <= 1 or not tabs[i] then
-		return
-	end
-	table.remove(tabs, i)
-	W.filter = {}
-	if W.tab >= i then
-		W.tab = W.tab - 1
-	end
-	Channels.Select(W.tab)
-end
-
-local function Create()
-	Ask(L.NAME_PROMPT, L.TAB_NEW:format(#TabList() + 1), function(text)
-		local tabs = TabList()
-		tabs[#tabs + 1] = { name = text ~= "" and text or L.TAB_NEW:format(#tabs + 1), channels = {}, types = {}, zoneFree = true }
-		Channels.Select(#tabs)
-	end)
-end
-
-local function MenuRefresh()
-	return MenuResponse and MenuResponse.Refresh
-end
-
--- the kinds of message as boxes in a submenu
-local function KindBoxes(parent, list, tab)
-	for _, g in ipairs(list) do
-		parent:CreateCheckbox(L["KIND_" .. g.key], function()
-			return tab.types[g.key] and true or false
-		end, function()
-			tab.types[g.key] = (not tab.types[g.key]) or nil
-			Fill()
-			return MenuRefresh()
-		end)
-	end
-end
-
-local function CogMenu(_, root)
-	local tab = CurrentTab()
-	local index = W.tab
-	root:CreateTitle(tab.name)
-	local chans = root:CreateButton(L.MENU_CHANNELS)
-	chans:CreateCheckbox(L.ALL_CHANNELS, function()
-		return tab.channels == nil
-	end, function()
-		tab.channels = tab.channels == nil and {} or nil
-		Fill()
-		return MenuRefresh()
-	end)
-	chans:CreateDivider()
-	for _, name in ipairs(ChannelChoices()) do
-		chans:CreateCheckbox(name, function()
-			return tab.channels == nil or tab.channels[name] and true or false
-		end, function()
-			if tab.channels == nil then
-				-- from "all": every one but this
-				local set = {}
-				for _, other in ipairs(ChannelChoices()) do
-					set[other] = other ~= name or nil
-				end
-				tab.channels = set
-			else
-				tab.channels[name] = (not tab.channels[name]) or nil
-			end
-			Fill()
-			return MenuRefresh()
-		end)
-	end
-	KindBoxes(root:CreateButton(L.MENU_GAME), GAME, tab)
-	KindBoxes(root:CreateButton(L.MENU_PLAYERS), PLAYERS, tab)
-	-- when this tab is pinned
-	local pin = root:CreateButton(L.MENU_PIN)
-	local fade = pin:CreateButton(L.PIN_FADE)
-	for _, secs in ipairs({ 30, 60, 120, 0 }) do
-		fade:CreateRadio(secs == 0 and L.PIN_NEVER or L.PIN_SECS:format(secs), function()
-			return (tab.fade or 60) == secs
-		end, function()
-			tab.fade = secs
-			return MenuRefresh()
-		end)
-	end
-	local sound = pin:CreateButton(L.PIN_SOUND)
-	for _, choice in ipairs({ { key = nil, label = L.PIN_SOUND_NONE }, { key = "whisper", label = L.PIN_SOUND_WHISPER },
-		{ key = "raid", label = L.PIN_SOUND_RAID }, { key = "ready", label = L.PIN_SOUND_READY } }) do
-		sound:CreateRadio(choice.label, function()
-			return tab.sound == choice.key
-		end, function()
-			tab.sound = choice.key
-			return MenuRefresh()
-		end)
-	end
-	pin:CreateCheckbox(L.PIN_FLASH, function()
-		return tab.flash and true or false
-	end, function()
-		tab.flash = (not tab.flash) or nil
-		return MenuRefresh()
-	end)
-	root:CreateCheckbox(L.TAB_HISTORY, function()
-		return tab.history ~= false
-	end, function()
-		tab.history = tab.history == false and nil or false
-		return MenuRefresh()
-	end)
-	-- for every tab: which addons' lines leave the main chat
-	local hide = root:CreateButton(L.MENU_HIDE)
+-- a menu for every tab: which addons' lines leave the main chat
+local function HideMenu(root)
 	local sources = {}
 	for from in pairs(printers) do
 		sources[#sources + 1] = from
@@ -2122,15 +1779,15 @@ local function CogMenu(_, root)
 	end
 	table.sort(sources, function(x, y)
 		if x == COMMANDS or y == COMMANDS then
-			return x == COMMANDS
+			return x == COMMANDS and y ~= COMMANDS
 		end
 		return x:lower() < y:lower()
 	end)
 	if #sources == 0 then
-		hide:CreateTitle(L.HIDE_NONE)
+		root:CreateTitle(L.HIDE_NONE)
 	end
 	for _, from in ipairs(sources) do
-		hide:CreateCheckbox(from == COMMANDS and L.PRINT_COMMANDS or from, function()
+		root:CreateCheckbox(from == COMMANDS and L.PRINT_COMMANDS or from, function()
 			return Hidden(from)
 		end, function()
 			db.hidePrint = type(db.hidePrint) == "table" and db.hidePrint or {}
@@ -2138,974 +1795,9 @@ local function CogMenu(_, root)
 			if db.hidePrint[from] then
 				WrapChat()
 			end
-			return MenuRefresh()
+			return MenuResponse and MenuResponse.Refresh
 		end)
 	end
-	root:CreateDivider()
-	root:CreateButton(L.TAB_RENAME, function()
-		Rename(index)
-	end)
-	if index > 1 then
-		root:CreateButton(L.TAB_DELETE, function()
-			Delete(index)
-		end)
-	end
-end
-
-local function TabMenu(owner, root)
-	local index = owner:GetID()
-	if index == 1 then
-		root:CreateButton(L.TAB_CREATE, Create)
-	end
-	root:CreateButton(L.TAB_RENAME, function()
-		Rename(index)
-	end)
-	if index > 1 then
-		root:CreateButton(L.TAB_DELETE, function()
-			Delete(index)
-		end)
-	end
-end
-
-function Menus.Open(owner, builder)
-	if MenuUtil and MenuUtil.CreateContextMenu then
-		MenuUtil.CreateContextMenu(owner, builder)
-	else
-		SetGo.Print(L.NO_MENU)
-	end
-end
-
--- move a tab to another place; the main tab stays first. The search and the
--- tab shown go with their tabs.
-local function MoveTab(from, to)
-	local tabs = TabList()
-	local was = {}
-	for i = 1, #tabs do
-		was[i] = i
-	end
-	table.insert(was, to, table.remove(was, from))
-	table.insert(tabs, to, table.remove(tabs, from))
-	local filters, shown = {}, 1
-	for i, old in ipairs(was) do
-		filters[i] = W.filter[old]
-		if old == W.tab then
-			shown = i
-		end
-	end
-	W.filter = filters
-	Channels.Select(shown)
-end
-
--- the tab under the cursor (past the last one: the last one)
-local function TabAt(x)
-	local f = W.frame
-	local last
-	for i, b in ipairs(f.Tabs) do
-		if b:IsShown() then
-			local scale = b:GetEffectiveScale()
-			if x >= b:GetLeft() * scale and x <= b:GetRight() * scale then
-				return i
-			end
-			if x > b:GetRight() * scale then
-				last = i
-			end
-		end
-	end
-	return last
-end
-
--- while a tab is held: the place it would go, marked in gold (only while
--- the button is down)
-local function DragWatch(f)
-	local d = W.tabDrag
-	if not (d and IsMouseButtonDown("LeftButton")) then
-		f.dropMark:Hide()
-		f:SetScript("OnUpdate", nil)
-		return
-	end
-	local x = GetCursorPosition()
-	local to = math.abs(x - d.x) >= 10 and TabAt(x)
-	if to and to >= 2 and to ~= d.from then
-		-- moving right it lands after the tab under the cursor, left before it
-		local target = f.Tabs[to]
-		local side = to > d.from and "RIGHT" or "LEFT"
-		f.dropMark:ClearAllPoints()
-		f.dropMark:SetPoint("TOP", target, "TOP" .. side, side == "RIGHT" and 1 or -1, -4)
-		f.dropMark:SetPoint("BOTTOM", target, "BOTTOM" .. side, side == "RIGHT" and 1 or -1, 2)
-		f.dropMark:Show()
-	else
-		f.dropMark:Hide()
-	end
-end
-
--- press on a tab, let go over another: it moves there
-function TabDragStart(self, button)
-	if button == "LeftButton" and self:GetID() > 1 then
-		W.tabDrag = { from = self:GetID(), x = GetCursorPosition() }
-		self:SetAlpha(0.6)
-		W.frame:SetScript("OnUpdate", DragWatch)
-	end
-end
-
-function TabDragStop(self, button)
-	if button == "RightButton" then
-		if self:IsMouseOver() then
-			Menus.Open(self, TabMenu)
-		end
-		return
-	end
-	local d = W.tabDrag
-	W.tabDrag = nil
-	self:SetAlpha(1)
-	W.frame.dropMark:Hide()
-	W.frame:SetScript("OnUpdate", nil)
-	if not d then
-		return
-	end
-	local x = GetCursorPosition()
-	if math.abs(x - d.x) < 10 then
-		return
-	end
-	local to = TabAt(x)
-	if to and to >= 2 and to ~= d.from then
-		W.tabMovedAt = GetTime()
-		MoveTab(d.from, to)
-	end
-end
-
-function Channels.Tabs()
-	local f = W.frame
-	local tabs = TabList()
-	-- our own list: the tab template adds every tab to f.Tabs on its own, so
-	-- f.Tabs is rebuilt below with only the player's tabs, in order, for
-	-- Blizzard's tab functions
-	local buttons = f.tabButtons
-	for i, t in ipairs(tabs) do
-		local tab = buttons[i]
-		if not tab then
-			tab = CreateFrame("Button", nil, f, "PanelTopTabButtonTemplate")
-			tab:SetID(i)
-			tab:RegisterForClicks("LeftButtonUp")
-			tab:SetScript("OnClick", function(self)
-				if W.tabMovedAt == GetTime() then
-					return
-				end
-				Channels.Select(self:GetID())
-			end)
-			-- Blizzard switches the selected tab off, so it has no clicks: the
-			-- right click and the drag come from the mouse itself, on any tab
-			tab:SetScript("OnMouseDown", TabDragStart)
-			tab:SetScript("OnMouseUp", TabDragStop)
-			if tab.SetMotionScriptsWhileDisabled then
-				tab:SetMotionScriptsWhileDisabled(true)
-			end
-			buttons[i] = tab
-		end
-		tab:SetText(t.name ~= "" and t.name or "?")
-		if PanelTemplates_TabResize then
-			PanelTemplates_TabResize(tab, 0)
-		end
-	end
-	for i = #tabs + 1, #buttons do
-		buttons[i]:Hide()
-	end
-	f.Tabs = {}
-	for i = 1, #tabs do
-		f.Tabs[i] = buttons[i]
-	end
-	PanelTemplates_SetNumTabs(f, #tabs)
-	CurrentTab()
-	PanelTemplates_SetTab(f, W.tab)
-	Channels.LayTabs()
-end
-
--- the tabs that fit between the arrows, from the first one shown; the arrows
--- slide them (the mouse wheel over them too), and the tab open stays in view
-local TABS_LEFT, ARROW, TAB_GAP = 52, 22, 4
-function Channels.LayTabs(keepOffset)
-	local f = W.frame
-	local tabs = f.Tabs
-	local room = f.ground:GetWidth() - TABS_LEFT - ARROW * 2 - TAB_GAP * 2
-	local function Fits(first, last)
-		local width = 0
-		for i = first, last do
-			width = width + tabs[i]:GetWidth() + (i > first and TAB_GAP or 0)
-		end
-		return width <= room
-	end
-	-- whispers: the conversations' tabs, with their own place in the strip
-	local key = W.mode == "whispers" and "convFirst" or "tabFirst"
-	local sel = W.mode == "whispers" and (W.convSel or 1) or W.tab
-	if #tabs == 0 then
-		f.prevTabs:Hide()
-		f.nextTabs:Hide()
-		return
-	end
-	local first = math.max(1, math.min(W[key] or 1, #tabs))
-	if not keepOffset then
-		if sel < first then
-			first = sel
-		end
-		while first < sel and not Fits(first, sel) do
-			first = first + 1
-		end
-	end
-	local last = first
-	while last < #tabs and Fits(first, last + 1) do
-		last = last + 1
-	end
-	W[key] = first
-	for i, tab in ipairs(tabs) do
-		tab:ClearAllPoints()
-		if i < first or i > last then
-			tab:Hide()
-		else
-			if i == first then
-				tab:SetPoint("BOTTOMLEFT", f.ground, "TOPLEFT", TABS_LEFT + ARROW + TAB_GAP, -2)
-			else
-				tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", TAB_GAP, 0)
-			end
-			tab:Show()
-		end
-	end
-	-- the arrows only when the tabs don't all fit, always at the two ends
-	local more = first > 1 or last < #tabs
-	f.prevTabs:SetShown(more)
-	f.nextTabs:SetShown(more)
-	f.prevTabs:SetEnabled(first > 1)
-	f.nextTabs:SetEnabled(last < #tabs)
-end
-
-local function Slide(step)
-	local f = W.frame
-	local key = W.mode == "whispers" and "convFirst" or "tabFirst"
-	local first = (W[key] or 1) + step
-	if first < 1 or first > #f.Tabs then
-		return
-	end
-	W[key] = first
-	Channels.LayTabs(true)
-end
-
-function Channels.Select(i)
-	local f = W.frame
-	W.tab = i
-	W.conv = nil
-	W.mode = "channels"
-	f.cog:Show()
-	f.pin:Show()
-	f.convTitle:Hide()
-	for _, b in ipairs(f.convButtons) do
-		b:Hide()
-	end
-	Channels.Tabs()
-	f.search:SetText(W.filter[W.tab] or "")
-	Fill()
-	if Channels.Side then
-		Channels.Side()
-	end
-	if Channels.PinButton then
-		Channels.PinButton()
-	end
-end
-
---------------------------------------------------------------------------------
--- Copy: the ticked messages, as plain text, all selected for Ctrl+C
---------------------------------------------------------------------------------
-
-local function ShowCopy(on)
-	local f = W.frame
-	f.copyView:SetShown(on)
-	f.list:SetShown(not on)
-	f.bar:SetShown(not on)
-	f.search:SetShown(not on)
-	f.all:SetShown(not on)
-	f.none:SetShown(not on)
-	f.copy:SetShown(not on)
-	f.cog:SetShown(not on)
-	f.pin:SetShown(not on)
-	f.back:SetShown(on)
-	f.hint:SetShown(on)
-	for _, tab in ipairs(f.Tabs) do
-		tab:SetEnabled(not on)
-	end
-	if not on then
-		f.box:ClearFocus()
-		PanelTemplates_SetTab(f, W.tab)
-		ShowEmpty()
-		return
-	end
-	f.empty:Hide()
-	local picked = {}
-	for entry in pairs(W.selected) do
-		picked[#picked + 1] = entry
-	end
-	table.sort(picked, function(a, b)
-		return a.seq < b.seq
-	end)
-	local lines = {}
-	for _, entry in ipairs(picked) do
-		lines[#lines + 1] = Plain(Line(entry))
-	end
-	f.copyText = table.concat(lines, "\n")
-	f.box:SetWidth(f.copyView:GetWidth())
-	f.box:SetText(f.copyText)
-	f.box:SetFocus()
-	f.box:HighlightText()
-	f.copyView:SetVerticalScroll(0)
-end
-
---------------------------------------------------------------------------------
--- Building the window: SetGo!'s (Blizzard's frame with the portrait, the
--- collections' stone inside), narrow to play with it open, on the left like
--- Blizzard's windows
---------------------------------------------------------------------------------
-
-function Channels.Frame()
-	if W.frame then
-		return W.frame
-	end
-	local f = CreateFrame("Frame", "SetGoSpeakChannels", UIParent, "ButtonFrameTemplate")
-	W.frame = f
-	f:SetSize(FRAME_W, FRAME_H)
-	f:SetFrameStrata("HIGH")
-	f:SetToplevel(true)
-	f:EnableMouse(true)
-	f:SetMovable(true)
-	f:SetClampedToScreen(true)
-	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		-- kept until the next reload, not in the game's layout file
-		if self.SetUserPlaced then
-			self:SetUserPlaced(false)
-		end
-		self.moved = true
-	end)
-	f:Hide()
-	tinsert(UISpecialFrames, f:GetName())
-	if f.SetTitle then
-		f:SetTitle(L.CHANNELS)
-	end
-	if f.SetPortraitToAsset then
-		f:SetPortraitToAsset(ICON)
-	end
-	if type(f.Inset) == "table" then
-		f.Inset:Hide()
-	end
-	local ground
-	if C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("CollectionsBackgroundTemplate") then
-		ground = CreateFrame("Frame", nil, f, "CollectionsBackgroundTemplate")
-		for _, key in ipairs({ "BGCornerTopLeft", "BGCornerTopRight", "BGCornerBottomLeft", "BGCornerBottomRight" }) do
-			if ground[key] then
-				ground[key]:Hide()
-			end
-		end
-	elseif C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("InsetFrameTemplate") then
-		ground = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
-	else
-		ground = CreateFrame("Frame", nil, f)
-		local bg = ground:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(0.05, 0.04, 0.03, 0.9)
-	end
-	ground:ClearAllPoints()
-	ground:SetPoint("TOPLEFT", 8, -60)
-	ground:SetPoint("BOTTOMRIGHT", -8, 30 + BOX_H)
-	f.ground = ground
-	f.tabButtons = {}
-	f.Tabs = {}
-	local function Arrow(dir, step)
-		local b = CreateFrame("Button", nil, f)
-		b:SetSize(ARROW, ARROW)
-		b:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Up")
-		b:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Down")
-		b:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Disabled")
-		b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-		b:SetScript("OnClick", function()
-			Slide(step)
-		end)
-		b:Hide()
-		return b
-	end
-	f.prevTabs = Arrow("Prev", -1)
-	f.prevTabs:SetPoint("BOTTOMLEFT", ground, "TOPLEFT", TABS_LEFT, 2)
-	f.nextTabs = Arrow("Next", 1)
-	f.nextTabs:SetPoint("BOTTOMRIGHT", ground, "TOPRIGHT", -2, 2)
-	-- the wheel over the tabs slides them too
-	local strip = CreateFrame("Frame", nil, f)
-	strip:SetPoint("BOTTOMLEFT", ground, "TOPLEFT", TABS_LEFT, 0)
-	strip:SetPoint("BOTTOMRIGHT", ground, "TOPRIGHT", 0, 0)
-	strip:SetHeight(28)
-	strip:SetFrameLevel(f:GetFrameLevel() + 1)
-	strip:EnableMouseWheel(true)
-	strip:SetScript("OnMouseWheel", function(_, delta)
-		Slide(delta > 0 and -1 or 1)
-	end)
-	f.dropMark = f:CreateTexture(nil, "OVERLAY", nil, 7)
-	f.dropMark:SetColorTexture(1, 0.82, 0, 1)
-	f.dropMark:SetWidth(3)
-	f.dropMark:Hide()
-
-	-- the cog: what this tab shows
-	f.cog = CreateFrame("Button", nil, f)
-	f.cog:SetSize(22, 22)
-	f.cog:SetPoint("TOPRIGHT", ground, "TOPRIGHT", -8, -6)
-	f.cog:SetFrameLevel(ground:GetFrameLevel() + 30)
-	if HasAtlas(EDIT_COG:format("")) then
-		f.cog:SetNormalAtlas(EDIT_COG:format(""))
-		f.cog:SetPushedAtlas(EDIT_COG:format("pressed-"))
-		f.cog:SetHighlightAtlas(EDIT_COG:format("hover-"), "BLEND")
-	else
-		local icon = f.cog:CreateTexture(nil, "ARTWORK")
-		icon:SetAllPoints()
-		icon:SetTexture("Interface\\Icons\\inv_misc_gear_01")
-	end
-	f.cog:SetScript("OnClick", function(self)
-		Menus.Open(self, CogMenu)
-	end)
-	f.cog:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L.COG_TIP)
-		GameTooltip:AddLine(L.COG_TIP_DESC, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.cog:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-
-	-- the pin: this tab stays on screen, as text only, while the window is
-	-- closed
-	f.pin = CreateFrame("Button", nil, f)
-	f.pin:SetSize(20, 20)
-	f.pin:SetPoint("RIGHT", f.cog, "LEFT", -6, 0)
-	f.pin:SetFrameLevel(ground:GetFrameLevel() + 30)
-	f.pin.icon = f.pin:CreateTexture(nil, "ARTWORK")
-	f.pin.icon:SetAllPoints()
-	if HasAtlas(ART.pin) then
-		f.pin:SetHighlightAtlas(ART.pin, "ADD")
-	else
-		f.pin:SetHighlightTexture(LOCK_HIGHLIGHT, "ADD")
-	end
-	f.pin:SetScript("OnClick", function(self)
-		local tab = CurrentTab()
-		local on = not tab.pinned
-		for _, t in ipairs(TabList()) do
-			t.pinned = nil
-		end
-		tab.pinned = on or nil
-		Channels.PinButton()
-		if GameTooltip:IsOwned(self) then
-			self:GetScript("OnEnter")(self)
-		end
-	end)
-	f.pin:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(CurrentTab().pinned and L.UNPIN or L.PIN)
-		GameTooltip:AddLine(L.PIN_DESC, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.pin:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-
-	-- a conversation open: its name where the tabs are
-	f.convTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	f.convTitle:SetPoint("BOTTOMLEFT", ground, "TOPLEFT", 60, 10)
-	f.convTitle:Hide()
-	-- outside the window's right edge: Channels, then one per conversation
-	f.sideTabs = {}
-	f.convButtons = {}
-
-	-- the messages, under the tabs
-	local list = CreateFrame("Frame", nil, f, "WowScrollBoxList")
-	list:SetPoint("TOPLEFT", ground, "TOPLEFT", 6, -32)
-	list:SetPoint("BOTTOMRIGHT", ground, "BOTTOMRIGHT", -20, 6)
-	local bar = CreateFrame("EventFrame", nil, f, "MinimalScrollBar")
-	bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 5, 0)
-	bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 5, 0)
-	local view = CreateScrollBoxListLinearView()
-	view:SetElementExtentCalculator(function(_, entry)
-		return Height(entry)
-	end)
-	view:SetElementInitializer("Button", InitRow)
-	ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
-	f.list, f.bar = list, bar
-	f.provider = CreateDataProvider()
-	list:SetDataProvider(f.provider)
-
-	local measure = f:CreateFontString(nil, "BACKGROUND")
-	measure:SetFontObject(channelFont)
-	measure:SetWordWrap(true)
-	if measure.SetNonSpaceWrap then
-		measure:SetNonSpaceWrap(true)
-	end
-	measure:SetJustifyH("LEFT")
-	measure:SetAlpha(0)
-	measure:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 100, -100)
-	f.measure = measure
-
-	local empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	empty:SetPoint("LEFT", list, "LEFT", 20, 0)
-	empty:SetPoint("RIGHT", list, "RIGHT", -20, 0)
-	empty:SetText(L.EMPTY)
-	f.empty = empty
-
-	-- the bottom row: the search, then All, None and Copy
-	local search = CreateFrame("EditBox", nil, f, "SearchBoxTemplate")
-	search:SetSize(150, 20)
-	search:SetPoint("BOTTOMLEFT", 12, 5 + BOX_H)
-	search:SetAutoFocus(false)
-	if search.Instructions then
-		search.Instructions:SetText(L.FILTER)
-	end
-	search:HookScript("OnTextChanged", function(self)
-		local text = self:GetText() or ""
-		if (W.filter[FilterKey()] or "") ~= text then
-			W.filter[FilterKey()] = text
-			Fill()
-		end
-	end)
-	f.search = search
-	f.copy = Button(f, L.COPY_N:format(0), 92)
-	f.copy:SetPoint("BOTTOMRIGHT", -6, 4 + BOX_H)
-	f.copy:SetScript("OnClick", function()
-		ShowCopy(true)
-	end)
-	f.none = Button(f, L.SELECT_NONE, 66)
-	f.none:SetPoint("RIGHT", f.copy, "LEFT", -2, 0)
-	f.none:SetScript("OnClick", function()
-		wipe(W.selected)
-		W.last = nil
-		RefreshTicks()
-	end)
-	f.all = Button(f, L.SELECT_ALL, 56)
-	f.all:SetPoint("RIGHT", f.none, "LEFT", -2, 0)
-	f.all:SetScript("OnClick", function()
-		for _, entry in f.provider:Enumerate() do
-			W.selected[entry] = true
-		end
-		RefreshTicks()
-	end)
-	f.back = Button(f, L.BACK, 92)
-	f.back:SetPoint("BOTTOMRIGHT", -6, 4 + BOX_H)
-	f.back:SetScript("OnClick", function()
-		ShowCopy(false)
-	end)
-	f.back:Hide()
-	f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	f.hint:SetPoint("BOTTOMLEFT", 12, 10 + BOX_H)
-	f.hint:SetText(L.COPY_HINT)
-	f.hint:Hide()
-
-	-- the copy view: a read only box over the list
-	local scroll = CreateFrame("ScrollFrame", nil, f)
-	scroll:EnableMouseWheel(true)
-	scroll:SetScript("OnMouseWheel", function(self, delta)
-		local v = self:GetVerticalScroll() - delta * 40
-		self:SetVerticalScroll(math.max(0, math.min(v, self:GetVerticalScrollRange())))
-	end)
-	scroll:SetPoint("TOPLEFT", ground, "TOPLEFT", 10, -10)
-	scroll:SetPoint("BOTTOMRIGHT", ground, "BOTTOMRIGHT", -10, 8)
-	local box = CreateFrame("EditBox", nil, scroll)
-	box:SetMultiLine(true)
-	box:SetAutoFocus(false)
-	box:SetFontObject(channelFont)
-	box:SetWidth(380)
-	scroll:SetScrollChild(box)
-	box:SetScript("OnTextChanged", function(self, user)
-		if user then
-			self:SetText(f.copyText or "")
-			self:HighlightText()
-		end
-	end)
-	box:SetScript("OnEscapePressed", function()
-		ShowCopy(false)
-	end)
-	box:SetScript("OnEditFocusGained", function(self)
-		self:HighlightText()
-	end)
-	scroll:Hide()
-	f.copyView, f.box = scroll, box
-
-	-- under the window: the typing box, with where it writes
-	Input.Build(f)
-
-	f:SetScript("OnShow", function()
-		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN then
-			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
-		end
-		Channels.UpdatePin()
-		Channels.TakeEnter(true)
-		-- the cursor in the box (a moment later: the key that opened it
-		-- would be typed in)
-		C_Timer.After(0, function()
-			if f:IsShown() and not f.search:HasFocus() then
-				f.input:SetFocus()
-			end
-		end)
-	end)
-	f:SetScript("OnHide", function()
-		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE then
-			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
-		end
-		if f.copyView:IsShown() then
-			ShowCopy(false)
-		end
-		f.search:ClearFocus()
-		f.input:ClearFocus()
-		W.drag = nil
-		Channels.UpdatePin()
-		Channels.TakeEnter(false)
-	end)
-	return f
-end
-
--- the chats a dot can write in, after the channels: how the game sends to
--- it (whispers go through /w, which needs a name)
-local WRITE = {
-	{ kind = "SAY", send = "SAY" }, { kind = "YELL", send = "YELL" }, { kind = "EMOTE", send = "EMOTE" },
-	{ kind = "PARTY", send = "PARTY" }, { kind = "RAID", send = "RAID" }, { kind = "INSTANCE_CHAT", send = "INSTANCE_CHAT" },
-	{ kind = "GUILD", send = "GUILD" }, { kind = "OFFICER", send = "OFFICER" }, { kind = "WHISPER", slash = "/w " },
-}
--- a line starting with / goes to Blizzard's chat as if typed there: its
--- commands, /dump and the rest (not the protected ones, such as /cast)
-local function Slash(text)
-	local box = DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox
-	if box and ChatEdit_SendText then
-		box:SetText(text)
-		ChatEdit_SendText(box, 1)
-		box:SetText("")
-	elseif ChatFrame_OpenChat then
-		ChatFrame_OpenChat(text, DEFAULT_CHAT_FRAME)
-	end
-end
-
-local function Send(text, dest)
-	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-	if not (send and dest) then
-		return
-	end
-	if dest.bn then
-		if BNSendWhisper then
-			BNSendWhisper(dest.bn, text)
-		end
-	elseif dest.whisper then
-		send(text, "WHISPER", nil, dest.whisper)
-	elseif dest.index then
-		send(text, "CHANNEL", nil, dest.index)
-	elseif dest.send then
-		send(text, dest.send)
-	end
-end
-
-Input = {}
-
--- the header's text: where the box sends, in its colour
-function Input.Look()
-	local box = W.frame and W.frame.input
-	if not box then
-		return
-	end
-	local dest = W.dest
-	local head = box.head
-	local label = dest and dest.label or L.NOWHERE
-	if head.isDropdown and head.OverrideText then
-		head:OverrideText(label)
-	else
-		head.sgText:SetText(label)
-	end
-	head.sgText:SetTextColor(dest and dest.r or 0.6, dest and dest.g or 0.6, dest and dest.b or 0.6)
-	box:SetTextColor(dest and dest.r or 1, dest and dest.g or 1, dest and dest.b or 1)
-	-- a fixed width: a long name is cut
-	head:SetWidth(HEAD_W)
-end
-
--- where the box sends
-local function Pick(dest)
-	W.dest = dest
-	if W.mode ~= "whispers" then
-		CurrentTab().dest = dest and dest.key or nil
-	end
-	Input.Look()
-end
-
--- every place the tab can write in: its channels open here, then its chats
-local function Destinations()
-	local tab = CurrentTab()
-	local list = {}
-	if GetChannelList then
-		local channels = { GetChannelList() }
-		for i = 1, #channels, 3 do
-			local index, name, off = channels[i], channels[i + 1], channels[i + 2]
-			if type(name) == "string" and not off then
-				local key = ChannelKey(name)
-				if not tab.channels or tab.channels[key] then
-					local r, g, b = Colour("CHANNEL" .. index)
-					list[#list + 1] = { key = "C:" .. key, label = index .. ". " .. key, index = index, r = r, g = g, b = b }
-				end
-			end
-		end
-	end
-	for _, w in ipairs(WRITE) do
-		if tab.types[w.kind] then
-			local r, g, b = Colour(w.kind)
-			list[#list + 1] = { key = w.kind, label = L["KIND_" .. w.kind], send = w.send, slash = w.slash, r = r, g = g, b = b }
-		end
-	end
-	return list
-end
-
--- the tab shown: its last place, else its first
--- the conversation open: only to that person
-local function ConvDest()
-	local c = W.conv and convs[W.conv]
-	if not c then
-		return
-	end
-	local r, g, b = Colour(c.bn and "BN_WHISPER" or "WHISPER")
-	return { key = "W:" .. c.with, label = L.CONV_TO:format(c.short or "?"), whisper = not c.bn and c.name or nil,
-		bn = c.bn, r = r, g = g, b = b }
-end
-
-function Channels.Dots()
-	local f = W.frame
-	if not (f and f.input) then
-		return
-	end
-	if W.mode == "whispers" then
-		Pick(ConvDest())
-		return
-	end
-	local tab = CurrentTab()
-	local list = Destinations()
-	local picked
-	for _, d in ipairs(list) do
-		if d.key == tab.dest then
-			picked = d
-		end
-	end
-	Pick(picked or list[1])
-end
-
-local function HeadMenu(_, root)
-	for _, d in ipairs(W.mode == "whispers" and { ConvDest() } or Destinations()) do
-		root:CreateRadio(d.label, function()
-			return W.dest and W.dest.key == d.key
-		end, function()
-			Pick(d)
-			local box = W.frame.input
-			if d.slash and strtrim(box:GetText() or "") == "" then
-				box:SetText(d.slash)
-			end
-			box:SetFocus()
-		end)
-	end
-end
-
-local function OnEnterPressed(box)
-	local text = strtrim(box:GetText() or "")
-	box:SetText("")
-	if text == "" then
-		box:ClearFocus()
-		return
-	end
-	box:AddHistoryLine(text)
-	if text:sub(1, 1) == "/" then
-		Slash(text)
-	else
-		Send(text, W.dest)
-	end
-end
-
--- the strip at the bottom of the window: the window goes on around it (its
--- own border is the box's), on a darker ground; the header (where it
--- sends) at its start, as the chat's typing box
-function Input.Build(f)
-	local panel = CreateFrame("Frame", nil, f)
-	panel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 4)
-	panel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
-	panel:SetHeight(BOX_H - 4)
-	panel:EnableMouse(true)
-	local bg = panel:CreateTexture(nil, "BACKGROUND", nil, 2)
-	bg:SetAllPoints()
-	bg:SetColorTexture(0, 0, 0, 0.6)
-	-- the edge between the window and the box: the bank's divider (else the
-	-- options' one; else the tooltips')
-	local edge = panel:CreateTexture(nil, "BORDER")
-	edge:SetPoint("LEFT", panel, "TOPLEFT", -2, 0)
-	edge:SetPoint("RIGHT", panel, "TOPRIGHT", 0, 0)
-	local bank = C_Texture.GetAtlasInfo("bank-divider")
-	if bank then
-		edge:SetAtlas("bank-divider")
-		-- the same shape as Blizzard's: as tall as its width allows
-		local width = FRAME_W - 8
-		edge:SetHeight(math.floor((bank.height or 32) * width / (bank.width or 864) + 0.5))
-	elseif HasAtlas("Options_HorizontalDivider") then
-		edge:SetAtlas("Options_HorizontalDivider")
-		edge:SetHeight(4)
-	else
-		edge:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
-		edge:SetHeight(8)
-	end
-	f.inputPanel = panel
-
-	-- where it sends: on a plate of its own (Blizzard's dropdown button, else
-	-- a darker plate), in Friz Quadrata
-	-- Blizzard's own dropdown (its art, its arrow, its sizes), else a plain
-	-- button of ours
-	local head
-	if C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("WowStyle1DropdownTemplate") then
-		local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
-		if ok and dropdown and dropdown.SetupMenu then
-			head = dropdown
-			head.isDropdown = true
-			-- its own field: Blizzard's dropdown keeps its text (a string) in
-			-- head.text
-			head.sgText = head.Text
-			head:SetupMenu(HeadMenu)
-		end
-	end
-	if not head then
-		head = CreateFrame("Button", nil, panel)
-		head.plate = head:CreateTexture(nil, "BACKGROUND")
-		head.plate:SetAllPoints()
-		head.plate:SetColorTexture(0.16, 0.12, 0.08, 0.95)
-		head.sgText = head:CreateFontString(nil, "OVERLAY")
-		head.sgText:SetPoint("LEFT", 10, 0)
-		head.sgText:SetPoint("RIGHT", -24, 0)
-		head.sgText:SetJustifyH("LEFT")
-		head.arrow = head:CreateTexture(nil, "OVERLAY")
-		head.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-		head.arrow:SetSize(12, 12)
-		head.arrow:SetPoint("RIGHT", -8, -1)
-		head:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-		head:SetScript("OnClick", function(self)
-			Menus.Open(self, HeadMenu)
-		end)
-	end
-	head:SetPoint("LEFT", panel, "LEFT", 2, 0)
-	head:SetHeight(BOX_H - 10)
-	head:SetWidth(HEAD_W)
-	if head.sgText then
-		head.sgText:SetWordWrap(false)
-		if head.sgText.SetMaxLines then
-			head.sgText:SetMaxLines(1)
-		end
-		local _, chatSize = ChatFontNormal:GetFont()
-		head.sgText:SetFont("Fonts\\FRIZQT__.TTF", math.max(12, chatSize or 13), "")
-	end
-	head:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L.HEAD_TIP)
-		GameTooltip:AddLine(L.DOT_DESC, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	head:HookScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-
-	local box = CreateFrame("EditBox", "SetGoSpeakChannelsInput", panel)
-	box:SetPoint("LEFT", head, "RIGHT", 4, 0)
-	box:SetHeight(BOX_H - 10)
-	box:SetTextInsets(8, 4, 0, 0)
-	box:SetPoint("RIGHT", 0, 0)
-	box:SetAutoFocus(false)
-	box:SetFontObject(ChatFontNormal)
-	do
-		local _, chatSize = ChatFontNormal:GetFont()
-		box:SetFont("Fonts\\FRIZQT__.TTF", math.max(12, chatSize or 13), "")
-	end
-	box:SetMaxLetters(255)
-	box:SetHistoryLines(30)
-	if box.SetAltArrowKeyMode then
-		box:SetAltArrowKeyMode(false)
-	end
-	box:SetScript("OnEnterPressed", OnEnterPressed)
-	box:SetScript("OnEscapePressed", function(self)
-		self:ClearFocus()
-	end)
-	box.head = head
-	f.input = box
-	-- a click anywhere on the panel puts the cursor in the box
-	panel:SetScript("OnMouseDown", function()
-		box:SetFocus()
-	end)
-end
-
--- the chat's open key (Enter) puts the cursor in the Board's box while the
--- Board is open. Keys can't change in combat: then the chat keeps it, and a
--- key taken before combat goes back when combat ends.
-local enterButton = CreateFrame("Button", "SetGoSpeakBoardEnter", UIParent)
-enterButton:SetScript("OnClick", function()
-	local f = W.frame
-	if f and f:IsShown() and f.input then
-		f.input:SetFocus()
-	elseif ChatFrame_OpenChat then
-		ChatFrame_OpenChat("", DEFAULT_CHAT_FRAME)
-	end
-end)
-local keyOwner = CreateFrame("Frame")
-local keyWanted, keyTaken = false, false
-
-local function ApplyEnter()
-	if InCombatLockdown() then
-		keyOwner:RegisterEvent("PLAYER_REGEN_ENABLED")
-		return
-	end
-	keyOwner:UnregisterEvent("PLAYER_REGEN_ENABLED")
-	if keyWanted == keyTaken then
-		return
-	end
-	ClearOverrideBindings(keyOwner)
-	if keyWanted then
-		local keys = { GetBindingKey("OPENCHAT") }
-		if #keys == 0 then
-			keys = { "ENTER" }
-		end
-		for _, key in ipairs(keys) do
-			SetOverrideBindingClick(keyOwner, true, key, "SetGoSpeakBoardEnter")
-		end
-	end
-	keyTaken = keyWanted
-end
-keyOwner:SetScript("OnEvent", ApplyEnter)
-
-function Channels.TakeEnter(on)
-	keyWanted = on and true or false
-	ApplyEnter()
-end
-
--- the side tabs: Channels (the tabs on top), then the conversations,
--- favourites first, then the latest; as many as fit along the window
--- Blizzard's side tabs (the character window's): 55 x 55, the art 55 x 60
-local SIDE = 55
-
-local function SideMenu(owner, root)
-	local c = convs[owner.with]
-	if not c then
-		return
-	end
-	if not c.bn then
-		root:CreateButton(c.fav and L.CONV_UNFAV or L.CONV_FAV, function()
-			c.fav = (not c.fav) or nil
-			if W.mode == "whispers" then
-				Channels.ConvTabs()
-			end
-		end)
-	end
-	root:CreateButton(L.CONV_CLOSE, function()
-		c.closed, c.fav, c.unread = true, nil, nil
-		if W.lastConv == c.with then
-			W.lastConv = nil
-		end
-		if W.mode == "whispers" then
-			Channels.OpenConv(W.conv ~= c.with and W.conv or nil)
-		else
-			Channels.Side()
-		end
-	end)
 end
 
 -- the conversations, favourites first, then the latest
@@ -3125,635 +1817,24 @@ local function ConvList()
 	return list
 end
 
--- whispers: the conversations along the top, as the channels' tabs (first
--- name, class colour, gold while unread, * for a favourite)
-function Channels.ConvTabs()
-	local f = W.frame
-	local list = ConvList()
-	for _, b in ipairs(f.tabButtons) do
-		b:Hide()
-	end
-	local buttons = f.convButtons
-	W.convSel = nil
-	for i, c in ipairs(list) do
-		local b = buttons[i]
-		if not b then
-			b = CreateFrame("Button", nil, f, "PanelTopTabButtonTemplate")
-			b:SetID(i)
-			b:RegisterForClicks("LeftButtonUp")
-			b:SetScript("OnClick", function(self)
-				Channels.OpenConv(self.with)
-			end)
-			b:SetScript("OnMouseUp", function(self, button)
-				if button == "RightButton" and self:IsMouseOver() then
-					Menus.Open(self, SideMenu)
-				end
-			end)
-			if b.SetMotionScriptsWhileDisabled then
-				b:SetMotionScriptsWhileDisabled(true)
-			end
-			buttons[i] = b
-		end
-		b.with = c.with
-		local hex = ClassHex(c.class)
-		local name = c.short or "?"
-		if c.unread then
-			name = "|cffffd100" .. name .. "|r"
-		elseif hex then
-			name = "|cff" .. hex .. name .. "|r"
-		end
-		b:SetText((c.fav and "* " or "") .. name)
-		if PanelTemplates_TabResize then
-			PanelTemplates_TabResize(b, 0)
-		end
-		if c.with == W.conv then
-			W.convSel = i
-		end
-	end
-	for i = #list + 1, #buttons do
-		buttons[i]:Hide()
-	end
-	f.Tabs = {}
-	for i = 1, #list do
-		f.Tabs[i] = buttons[i]
-	end
-	PanelTemplates_SetNumTabs(f, #list)
-	if W.convSel then
-		PanelTemplates_SetTab(f, W.convSel)
-	end
-	Channels.LayTabs()
-end
-
--- the Whispers side tab: a conversation (the one asked, else the last one
--- open, else the first)
-function Channels.OpenConv(with)
-	local f = W.frame
-	if not f then
-		return
-	end
-	local list = ConvList()
-	if not (with and convs[with] and not convs[with].closed) then
-		with = (W.lastConv and convs[W.lastConv] and not convs[W.lastConv].closed) and W.lastConv
-			or (list[1] and list[1].with)
-	end
-	W.mode = "whispers"
-	W.conv = with
-	W.lastConv = with or W.lastConv
-	if with then
-		convs[with].unread = nil
-	end
-	f.cog:Hide()
-	f.pin:Hide()
-	f.convTitle:Hide()
-	Channels.ConvTabs()
-	f.search:SetText(W.filter[with or "\001none"] or "")
-	Fill()
-	Channels.Side()
-end
-
-local function SideButton(f, i, size)
-	local b = f.sideTabs[i]
-	if b then
-		return b
-	end
-	b = CreateFrame("Button", nil, f)
-	b:SetSize(size, size)
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	-- Blizzard's art (55 x 60 for a 55 tab), at this tab's scale
-	local scale = size / SIDE
-	local function Art(layer, atlas)
-		local t = b:CreateTexture(nil, layer)
-		t:SetPoint("CENTER")
-		t:SetSize(SIDE * scale, (SIDE + 5) * scale)
-		if HasAtlas(atlas) then
-			t:SetAtlas(atlas)
-		else
-			t:SetColorTexture(0.1, 0.08, 0.06, layer == "BACKGROUND" and 0.95 or 0)
-		end
-		return t
-	end
-	b.bg = Art("BACKGROUND", "common-sidetab")
-	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetSize(size - 5 * scale, size - 5 * scale)
-	b.icon:SetPoint("CENTER")
-	if HasAtlas("common-sidetab-mask") then
-		local mask = b:CreateMaskTexture()
-		mask:SetAtlas("common-sidetab-mask")
-		mask:SetSize(SIDE * scale, (SIDE + 5) * scale)
-		mask:SetPoint("CENTER")
-		b.icon:AddMaskTexture(mask)
-	end
-	b.selected = Art("OVERLAY", "common-sidetab-selected")
-	b.selected:Hide()
-	local hover = Art("HIGHLIGHT", "common-sidetab-hover")
-	hover:SetBlendMode("ADD")
-	-- unread: the hover's light, breathing
-	b.unread = Art("OVERLAY", "common-sidetab-hover")
-	b.unread:SetBlendMode("ADD")
-	b.unread:Hide()
-	local pulse = b.unread:CreateAnimationGroup()
-	pulse:SetLooping("BOUNCE")
-	local fade = pulse:CreateAnimation("Alpha")
-	fade:SetFromAlpha(0.2)
-	fade:SetToAlpha(1)
-	fade:SetDuration(0.8)
-	b.pulse = pulse
-	b:SetScript("OnEnter", SideTip)
-	b:SetScript("OnLeave", GameTooltip_Hide)
-	f.sideTabs[i] = b
-	return b
-end
-
--- two side tabs: Channels and Whispers (lit while a conversation has
--- something unread)
-local WHISPER_ICON = "Interface\\Icons\\INV_Misc_GroupNeedMore"
-function Channels.Side()
-	local f = W.frame
-	if not f then
-		return
-	end
-	local top = SideButton(f, 1, SIDE)
-	top:ClearAllPoints()
-	top:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -40)
-	top.icon:SetTexture(ICON)
-	top.tip = L.SIDE_CHANNELS
-	top:SetScript("OnClick", function()
-		if W.mode == "whispers" then
-			Channels.Select(W.tab)
-		end
-	end)
-	top.selected:SetShown(W.mode ~= "whispers")
-	top:Show()
-	local whisper = SideButton(f, 2, SIDE)
-	whisper:ClearAllPoints()
-	whisper:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-	whisper.icon:SetTexture(WHISPER_ICON)
-	whisper.tip = L.SIDE_WHISPERS
-	whisper:SetScript("OnClick", function()
-		if W.mode ~= "whispers" then
-			Channels.OpenConv(W.lastConv)
-		end
-	end)
-	whisper.selected:SetShown(W.mode == "whispers")
-	local unread = false
-	for _, c in pairs(convs) do
-		if c.unread and not c.closed then
-			unread = true
-		end
-	end
-	whisper.unread:SetShown(unread)
-	if unread then
-		whisper.pulse:Play()
-	else
-		whisper.pulse:Stop()
-	end
-	whisper:Show()
-	for i = 3, #f.sideTabs do
-		f.sideTabs[i]:Hide()
-	end
-end
-
--- a whisper came or went: its tab (and the Whispers side tab), lit until it
--- is opened
-function Channels.Heard(conv)
-	local f = W.frame
-	if not (f and f:IsShown()) then
-		return
-	end
-	if W.mode == "whispers" then
-		if W.conv == conv.with then
-			conv.unread = nil
-		elseif not W.conv then
-			Channels.OpenConv(conv.with)
-			return
-		end
-		Channels.ConvTabs()
-	end
-	Channels.Side()
-end
-
--- the pin button: lit while this tab is pinned
-function Channels.PinButton()
-	local f = W.frame
-	if not f then
-		return
-	end
-	local on = CurrentTab().pinned and true or false
-	if HasAtlas(ART.pin) then
-		f.pin.icon:SetAtlas(ART.pin)
-		f.pin.icon:SetDesaturated(not on)
-		f.pin:SetAlpha(on and 1 or 0.6)
-	else
-		f.pin.icon:SetTexture(on and LOCK_ON or LOCK_OFF)
-		f.pin:SetAlpha(on and 1 or 0.7)
-	end
-end
-
-local function PinnedTab()
-	for _, t in ipairs(TabList()) do
-		if t.pinned then
-			return t
-		end
-	end
-end
-
--- the pinned view: the pinned tab's messages, text only over Speak!'s look,
--- where the window is; clicks go through to the game
--- where the pinned view is: kept between sessions
-local function SaveView(view)
-	db.pinBox = { x = view:GetLeft(), y = view:GetTop(), w = view:GetWidth(), h = view:GetHeight() }
-end
-
--- the saved place, or the window's own the first time
-local function PlaceView(view)
-	local box = type(db.pinBox) == "table" and db.pinBox
-	if not (box and box.x and box.y) then
-		local g = W.frame.ground
-		local k = g:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		local l, t = g:GetLeft(), g:GetTop()
-		if not (l and t) then
-			return
-		end
-		box = { x = l * k, y = t * k, w = g:GetWidth() * k, h = g:GetHeight() * k }
-		db.pinBox = box
-	end
-	view:ClearAllPoints()
-	view:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x, box.y)
-	view:SetSize(box.w or 300, box.h or 200)
-end
-
-function Channels.View()
-	if W.view then
-		return W.view
-	end
-	Channels.Frame()
-	local view = CreateFrame("Frame", "SetGoSpeakChannelsPin", UIParent)
-	view:SetFrameStrata("LOW")
-	view:SetClampedToScreen(true)
-	view:SetMovable(true)
-	view:SetResizable(true)
-	if view.SetResizeBounds then
-		view:SetResizeBounds(200, 80, 900, 700)
-	elseif view.SetMinResize then
-		view:SetMinResize(200, 80)
-		view:SetMaxResize(900, 700)
-	end
-	view:EnableMouse(true)
-	view:RegisterForDrag("LeftButton")
-	-- Speak!'s look (soft or bordered), only while the mouse is over it
-	view.skin = Skin.New(view, "BACKGROUND", -8)
-	view.skin:SetColor(0, 0, 0)
-	view.skin:SetBorderColor(1, 1, 1)
-	view.skin:Place(view, { 0, 0, 0, 0 }, { 0, 0, 0, 0 })
-	local text = CreateFrame("ScrollingMessageFrame", nil, view)
-	text:SetPoint("TOPLEFT", 14, -12)
-	text:SetPoint("BOTTOMRIGHT", -14, 30)
-	text:SetFontObject(channelFont)
-	text:SetJustifyH(db.pinJustify or "LEFT")
-	text:SetFading(false)
-	text:SetMaxLines(300)
-	text:EnableMouse(false)
-	if text.EnableMouseWheel then
-		text:EnableMouseWheel(false)
-	end
-	view.text = text
-	local level = text:GetFrameLevel() + 5
-
-	-- the cog, top right, only with the mouse over it: the options
-	local tab = CreateFrame("Button", nil, view)
-	tab:SetSize(22, 22)
-	tab:SetPoint("TOPRIGHT", -6, -6)
-	tab:SetFrameLevel(level)
-	if HasAtlas(EDIT_COG:format("")) then
-		tab:SetNormalAtlas(EDIT_COG:format(""))
-		tab:SetPushedAtlas(EDIT_COG:format("pressed-"))
-		tab:SetHighlightAtlas(EDIT_COG:format("hover-"), "BLEND")
-	else
-		local icon = tab:CreateTexture(nil, "ARTWORK")
-		icon:SetAllPoints()
-		icon:SetTexture("Interface\\Icons\\inv_misc_gear_01")
-	end
-	tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	NewFade(tab)
-	view.tabButton = tab
-
-	-- the eye: hides the window or shows it again; it stays, fainter
-	local eye = CreateFrame("Button", nil, view)
-	eye:SetSize(28, 28)
-	eye:SetPoint("BOTTOMLEFT", 4, 4)
-	eye:SetFrameLevel(level)
-	local icon = eye:CreateTexture(nil, "ARTWORK")
-	icon:SetAllPoints()
-	local function First(list)
-		for _, name in ipairs(list) do
-			if HasAtlas(name) then
-				return name
-			end
-		end
-	end
-	local atlasOn, atlasOff = First(ART.eye), First(ART.eyeOff)
-	-- hidden: the eye; shown: the eye struck through (or the eye in red)
-	function eye.Update(hidden)
-		icon:SetVertexColor(1, 1, 1)
-		if hidden and atlasOn or not hidden and atlasOff then
-			icon:SetTexCoord(0, 1, 0, 1)
-			icon:SetDesaturated(false)
-			icon:SetAtlas(hidden and atlasOn or atlasOff)
-			return
-		end
-		if atlasOn then
-			icon:SetAtlas(atlasOn)
-		else
-			icon:SetTexture(EYE_FILE)
-			icon:SetTexCoord(0, 0.125, 0, 0.25)
-			icon:SetDesaturated(true)
-		end
-		if not hidden then
-			icon:SetVertexColor(1, 0.4, 0.4)
-		end
-	end
-	NewFade(eye)
-	eye:SetAlpha(EYE_REST)
-	view.eye = eye
-
-	-- the chat's own grip, bottom right: makes it bigger or smaller
-	local grip = CreateFrame("Button", nil, view)
-	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", -4, 4)
-	grip:SetFrameLevel(level)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	NewFade(grip)
-	view.grip = grip
-
-	-- fading in and out; the eye stays, fainter
-	local function Hover(on, now)
-		local d = now and 0 or 0.25
-		local hidden = db.pinHidden
-		local alpha = tonumber(db.pinAlpha) or 1
-		local skinOn = on and not hidden
-		view.skin:FadeTo(skinOn and alpha or 0, d, skinOn and 1 or 0)
-		FadeTo(tab, skinOn and 1 or 0, d)
-		tab:EnableMouse(skinOn)
-		local gripOn = skinOn and not db.pinLocked
-		FadeTo(grip, gripOn and 1 or 0, d)
-		grip:EnableMouse(gripOn)
-		FadeTo(eye, on and 1 or EYE_REST, d)
-	end
-	view.Hover = Hover
-
-	local function Over()
-		return view.moving or (view.menu and view.menu.IsShown and view.menu:IsShown())
-			or view:IsMouseOver() or tab:IsMouseOver() or eye:IsMouseOver()
-	end
-	local function Enter()
-		Hover(true)
-		view:SetScript("OnUpdate", function(v)
-			if not Over() then
-				v:SetScript("OnUpdate", nil)
-				Hover(false)
-			end
-		end)
-	end
-	view:SetScript("OnEnter", Enter)
-	tab:SetScript("OnEnter", Enter)
-	eye:SetScript("OnEnter", function(self)
-		Enter()
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(db.pinHidden and L.PIN_SHOW or L.PIN_HIDE)
-		GameTooltip:Show()
-	end)
-	eye:SetScript("OnLeave", GameTooltip_Hide)
-
-	-- hidden: only the eye, faint; clicks go through everywhere else
-	function view.ApplyHidden()
-		local hidden = db.pinHidden and true or false
-		text:SetShown(not hidden)
-		tab:SetShown(not hidden)
-		view:EnableMouse(not hidden)
-		eye.Update(hidden)
-		Hover(Over() and true or false, true)
-	end
-	eye:SetScript("OnClick", function(self)
-		db.pinHidden = not db.pinHidden or nil
-		view.ApplyHidden()
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:SetText(db.pinHidden and L.PIN_SHOW or L.PIN_HIDE)
-		GameTooltip:Show()
-	end)
-
-	-- moving: by the window or its tab, unless locked
-	local function DragStart()
-		if db.pinLocked then
-			return
-		end
-		view.moving = true
-		view:StartMoving()
-	end
-	local function DragStop()
-		if not view.moving then
-			return
-		end
-		view:StopMovingOrSizing()
-		view.moving = nil
-		SaveView(view)
-	end
-	view:SetScript("OnDragStart", DragStart)
-	view:SetScript("OnDragStop", DragStop)
-	grip:SetScript("OnMouseDown", function()
-		if db.pinLocked then
-			return
-		end
-		view.moving = true
-		view:StartSizing("BOTTOMRIGHT")
-	end)
-	grip:SetScript("OnMouseUp", DragStop)
-
-	-- right click on the tab: the ground's opacity, locked or not
-	tab:SetScript("OnClick", function(self)
-		view.menu = MenuUtil.CreateContextMenu(self, function(_, root)
-			root:CreateTitle(view.tab and view.tab.name or "")
-			local opacity = root:CreateButton(L.PIN_OPACITY)
-			for _, a in ipairs({ 0.25, 0.5, 0.75, 1 }) do
-				opacity:CreateRadio(("%d%%"):format(a * 100), function()
-					return (tonumber(db.pinAlpha) or 1) == a
-				end, function()
-					db.pinAlpha = a
-					Hover(true, true)
-					return MenuRefresh()
-				end)
-			end
-			local justify = root:CreateButton(L.PIN_JUSTIFY)
-			for _, j in ipairs({ { "LEFT", L.PIN_LEFT }, { "CENTER", L.PIN_CENTER }, { "RIGHT", L.PIN_RIGHT } }) do
-				justify:CreateRadio(j[2], function()
-					return (db.pinJustify or "LEFT") == j[1]
-				end, function()
-					db.pinJustify = j[1]
-					text:SetJustifyH(j[1])
-					return MenuRefresh()
-				end)
-			end
-			root:CreateCheckbox(L.PIN_LOCK, function()
-				return db.pinLocked and true or false
-			end, function()
-				db.pinLocked = not db.pinLocked or nil
-				Hover(true, true)
-			end)
-			-- closing it unpins the tab
-			root:CreateDivider()
-			root:CreateButton(L.PIN_CLOSE, function()
-				for _, t in ipairs(TabList()) do
-					t.pinned = nil
-				end
-				Channels.PinButton()
-				Channels.UpdatePin()
-			end)
-		end)
-	end)
-
-	view:SetScript("OnHide", function(self)
-		self:SetScript("OnUpdate", nil)
-		self.moving = nil
-		Hover(false, true)
-	end)
-	Hover(false, true)
-	view:Hide()
-	W.view = view
-	return view
-end
-
--- shown while a tab is pinned and the window is closed
-function Channels.UpdatePin()
-	local f = W.frame
-	local tab = Channels.on and f and PinnedTab()
-	if not tab or f:IsShown() then
-		if W.view then
-			W.view:Hide()
-		end
-		return
-	end
-	local view = Channels.View()
-	view.tab = tab
-	-- no ground, no border: only the messages, over the game. It starts
-	-- empty: only what comes from now on, gone after the tab's time.
-	PlaceView(view)
-	view.skin:Show(Look())
-	view.ApplyHidden()
-	local fade = tab.fade or 60
-	view.text:SetFading(fade > 0)
-	if fade > 0 then
-		view.text:SetTimeVisible(fade)
-		view.text:SetFadeDuration(3)
-	end
-	view.text:Clear()
-	view:Show()
-end
-
--- the window where Blizzard opens its own, unless moved since the last reload
-local function Place(f)
-	if SetGo and SetGo.ScaleFrame then
-		SetGo.ScaleFrame(f)
-	end
-	if not f.moved then
-		f:ClearAllPoints()
-		f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
-	end
-end
-
--- Shift+click on an item, a recipe or a spell while the search has the
--- cursor: the link goes into the search, as it would into the chat
-local function InsertLink(link)
-	local f = W.frame
-	local box = f and f:IsShown() and (f.search:HasFocus() and f.search or f.input:HasFocus() and f.input)
-	if type(link) ~= "string" or not box then
-		return
-	end
-	local now = GetTime()
-	-- the game's two names for this call can both run for one click
-	if W.linked == link and W.linkedAt == now then
-		return
-	end
-	W.linked, W.linkedAt = link, now
-	box:Insert(link)
-end
-
--- Blizzard puts a quest's link in its own typing box when that is open;
--- else Shift+click takes the quest off the tracker. With the cursor in a
--- Board box the quest goes back on (a moment later, outside Blizzard's
--- click) and its link goes into the box.
-local function BoardBox()
-	local f = W.frame
-	if not (f and f:IsShown()) then
-		return
-	end
-	if f.search:HasFocus() then
-		return f.search
-	end
-	if f.input:HasFocus() then
-		return f.input
-	end
-end
-
--- the click went through to the tracker: undone (tracked again, or taken
--- off again), and the link goes into the box
-local busy = false
-local function QuestClicked(questID, undo)
-	local box = BoardBox()
-	if busy or not (box and questID and IsShiftKeyDown()) then
-		return
-	end
-	C_Timer.After(0, function()
-		busy = true
-		if undo then
-			pcall(undo, questID)
-		end
-		busy = false
-		local link = GetQuestLink and GetQuestLink(questID)
-		-- Blizzard may have sent it through the chat's own way already
-		if link and W.linked ~= link then
-			box:Insert(link)
-		end
-		W.linked = nil
-	end)
-end
-
-local function OnQuestUntracked(questID)
-	QuestClicked(questID, C_QuestLog.AddQuestWatch)
-end
-
-local function OnQuestTracked(questID)
-	QuestClicked(questID, C_QuestLog.RemoveQuestWatch)
-end
-
+-- the window (Expand.lua)
 function Channels.Toggle()
-	local f = Channels.Frame()
-	if f:IsShown() then
-		f:Hide()
-		return
+	if ns.expand then
+		ns.expand.Toggle()
 	end
-	Place(f)
-	SetupFont()
-	f:Show()
-	Channels.Select(W.tab)
-	Channels.PinButton()
-	UpdateCount()
-end
-
--- the text size changed in Speak!'s page
-function Channels.FontChanged()
-	SetupFont()
-	if W.frame and W.frame:IsShown() then
-		Fill()
-	end
-	Channels.UpdatePin()
 end
 
 -- kept between sessions: what a tab with its history on shows
 local function KeepSaved(entry)
 	if entry.with then
 		local c = convs[entry.with]
-		return c and c.fav and not c.bn and true or false
+		return c and not c.closed and Lasts(entry.with)
+	end
+	-- the expanded chat's own (Channels.Save asks for them once)
+	for _, t in ipairs(Channels.saveTabs or {}) do
+		if t.history ~= false and InTab(t, entry) then
+			return true
+		end
 	end
 	for _, t in ipairs(TabList()) do
 		if t.history ~= false and InTab(t, entry) then
@@ -3774,11 +1855,6 @@ function Channels.Start()
 		listener:SetScript("OnEvent", function(_, event, ...)
 			if event == "CHAT_MSG_CHANNEL" then
 				OnChannelMessage(...)
-			elseif event == "CHANNEL_UI_UPDATE" then
-				-- channels joined or left (a new zone): the dots follow
-				if W.frame and W.frame:IsShown() then
-					Channels.Dots()
-				end
 			else
 				OnMessage(event, ...)
 			end
@@ -3788,50 +1864,30 @@ function Channels.Start()
 		if main and main.AddMessage then
 			hooksecurefunc(main, "AddMessage", OnPrint)
 		end
-		if ChatEdit_InsertLink then
-			hooksecurefunc("ChatEdit_InsertLink", InsertLink)
-		end
-		if ChatFrameUtil and ChatFrameUtil.InsertLink then
-			hooksecurefunc(ChatFrameUtil, "InsertLink", InsertLink)
-		end
-		if C_QuestLog and C_QuestLog.RemoveQuestWatch and C_QuestLog.AddQuestWatch then
-			hooksecurefunc(C_QuestLog, "RemoveQuestWatch", OnQuestUntracked)
-			hooksecurefunc(C_QuestLog, "AddQuestWatch", OnQuestTracked)
+		-- in the menu of the chat's button, Blizzard's or the cog
+		if Menu and Menu.ModifyMenu then
+			Menu.ModifyMenu("MENU_CHAT_SHORTCUTS", function(_, root)
+				if Channels.on then
+					root:CreateDivider()
+					root:CreateButton(L.CHANNELS, Channels.Toggle)
+				end
+			end)
 		end
 	end
 	listener:RegisterEvent("CHAT_MSG_CHANNEL")
-	pcall(listener.RegisterEvent, listener, "CHANNEL_UI_UPDATE")
 	for event in pairs(GROUP_OF) do
 		pcall(listener.RegisterEvent, listener, event)
 	end
 	if type(db.hidePrint) == "table" and next(db.hidePrint) then
 		WrapChat()
 	end
-	-- a pinned tab shows from the start
-	if PinnedTab() then
-		local f = Channels.Frame()
-		Place(f)
-		SetupFont()
-		Channels.UpdatePin()
+	if ns.expand then
+		ns.expand.Start()
 	end
 end
 
--- the window switched off in Speak!'s page: nothing is kept or shown
-function Channels.Stop()
-	if not Channels.on then
-		return
-	end
-	Channels.on = false
-	if listener then
-		listener:UnregisterAllEvents()
-	end
-	if W.frame then
-		W.frame:Hide()
-	end
-	Channels.UpdatePin()
-end
-
--- the favourite conversations, kept with the character
+-- the conversations, kept with the character (favs: before 28/12 only the
+-- favourites were)
 function Channels.Load(saved)
 	local favs = SetGoSpeakCharDB and SetGoSpeakCharDB.favs
 	if type(favs) == "table" then
@@ -3841,17 +1897,34 @@ function Channels.Load(saved)
 			end
 		end
 	end
+	local kept = SetGoSpeakCharDB and SetGoSpeakCharDB.convs
+	if type(kept) == "table" then
+		local now = time()
+		for with, c in pairs(kept) do
+			if type(with) == "string" and type(c) == "table"
+				and (c.fav or now - (tonumber(c.at) or 0) <= KEEP.whisper.age) then
+				local conv = Conversation(with, c.name, c.class, with:find("^BN:") and 0 or nil)
+				conv.fav, conv.at, conv.unread = c.fav, tonumber(c.at), tonumber(c.unread)
+				conv.guid = type(c.guid) == "string" and c.guid or nil
+			end
+		end
+	end
 	Load(saved)
 end
 function Channels.Save()
 	if SetGoSpeakCharDB then
-		local favs = {}
+		local kept = {}
 		for with, c in pairs(convs) do
-			if c.fav and not c.bn then
-				favs[with] = { name = c.name, class = c.class }
+			if not c.closed and Lasts(with) then
+				kept[with] = { name = TagName(with) or c.name, class = c.class, fav = c.fav, at = c.at, unread = c.unread, guid = c.guid }
 			end
 		end
-		SetGoSpeakCharDB.favs = favs
+		SetGoSpeakCharDB.convs = kept
+		SetGoSpeakCharDB.favs = nil
+	end
+	if Channels.moreTabs then
+		local ok, list = pcall(Channels.moreTabs)
+		Channels.saveTabs = ok and list or nil
 	end
 	return Save(KeepSaved)
 end
@@ -3863,11 +1936,209 @@ function SetGo_SpeakChannels()
 		return
 	end
 	if not Channels.on then
-		SetGo.Print(L.CHANNELS_OFF)
-		return
+		return -- the game is still loading
 	end
 	Channels.Toggle()
 end
+
+-- for the window (Expand.lua)
+ns.board = {
+	L = L,
+	GAME = GAME,
+	PLAYERS = PLAYERS,
+	KindOf = GROUP_OF, -- [event] = kind
+	On = function()
+		return Channels.on
+	end,
+	Tabs = function()
+		return Channels.on and TabList() or {}
+	end,
+	Entries = function()
+		return everything
+	end,
+	InTab = InTab,
+	Line = Line,
+	Follows = Follows,
+	TopFade = Skin.TopFade,
+	-- the small chat's look on a frame of ours: its textures, colour and
+	-- opacity. Fade(on, now, rest): on as with the mouse over the chat; rest:
+	-- the opacity without it, nil as the chat's. With(region): fades along,
+	-- shown only while on.
+	-- big: the expanded chat, with its own margins
+	Look = Look,
+	BoxGap = function()
+		return LAYOUT[Look()].expandBox
+	end,
+	Dress = function(frame, big)
+		local d, along = {}, {}
+		local skin = Skin.New(frame, "BACKGROUND", -8)
+		skin:SetBorderColor(1, 1, 1)
+		-- the soft one can be seen through: twice, for the text to be read
+		-- over the game and the small chat
+		local under = big and Skin.New(frame, "BACKGROUND", -8)
+		local on, rest = false, nil
+		function d.With(region)
+			NewFade(region)
+			along[#along + 1] = region
+		end
+		-- a button of ours as one of the chat's tabs: its name, its border and
+		-- the flashing of a new message
+		local tabs = {}
+		local chatTab = ChatFrame1Tab
+		local chatName = chatTab and chatTab:GetFontString()
+		function d.Tab(b)
+			NewFade(b)
+			b:SetHeight(chatTab and chatTab:GetHeight() or 32)
+			b.skin = Skin.New(b, "BACKGROUND", -8)
+			b.skin:SetColor(0, 0, 0)
+			b.skin:Place(b, nil, LAYOUT.bordered.tab)
+			local y = -5
+			if chatTab and chatName then
+				local _, a = chatTab:GetCenter()
+				local _, c = chatName:GetCenter()
+				y = a and c and c - a or y
+			end
+			b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			b.label:SetPoint("CENTER", 0, y)
+			b.label:SetWordWrap(false)
+			b.flash = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+			b.flash:SetAllPoints(b.label)
+			b.flash:SetWordWrap(false)
+			b.flash:Hide()
+			local pulse = b.flash:CreateAnimationGroup()
+			pulse:SetLooping("BOUNCE")
+			local fade = pulse:CreateAnimation("Alpha")
+			fade:SetFromAlpha(0)
+			fade:SetToAlpha(1)
+			fade:SetDuration(0.8)
+			function b.Name(text)
+				b.label:SetText(text)
+				b.flash:SetText(text)
+			end
+			function b.Unread(now)
+				b.flash:SetShown(now)
+				if now then
+					pulse:Play()
+				else
+					pulse:Stop()
+				end
+			end
+			tabs[#tabs + 1] = b
+		end
+		-- side by side over the frame, narrower when they don't fit
+		function d.Row(row, room)
+			local file, _, flags = GameFontNormalSmall:GetFont()
+			file = FontFile() or file
+			local sides, total = 20, 0
+			if chatTab and chatName and chatName:GetStringWidth() > 0 then
+				sides = math.max(12, chatTab:GetWidth() - chatName:GetStringWidth())
+			end
+			for _, b in ipairs(row) do
+				local its = Skin.FileFor(b.label:GetText()) or file
+				b.label:SetFont(its, Get("tabSize"), flags)
+				b.flash:SetFont(its, Get("tabSize"), flags)
+				b.label:SetWidth(0)
+				b.wide = math.ceil(b.label:GetStringWidth()) + 1
+				total = total + b.wide + sides + 1
+			end
+			local share = total > room and room / total or 1
+			local at = LAYOUT[Look()].tabs or { x = 0, y = 0 }
+			local border = Look() == "bordered" and "bordered" or nil
+			for i, b in ipairs(row) do
+				local w = math.max(sides + 8, (b.wide + sides) * share)
+				b:SetWidth(w)
+				b.label:SetWidth(math.min(b.wide, w - sides))
+				b:ClearAllPoints()
+				if i == 1 then
+					b:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", at.x, at.y)
+				else
+					b:SetPoint("LEFT", row[i - 1], "RIGHT", 1, 0)
+				end
+				b.skin:Show(border)
+				local c = b.selected and 1 or LAYOUT.dimBorder
+				b.skin:SetBorderColor(c, c, c)
+			end
+			d.row, d.room = row, room
+		end
+		function d.Fade(now, atOnce, alpha)
+			on, rest = now and true or false, alpha
+			local a = rest or RestAlpha(ChatFrame1)
+			-- the expanded chat keeps the one chosen for it
+			if on and not big then
+				a = math.max(a, HoverAlpha(ChatFrame1))
+			end
+			local time = atOnce and 0 or on and 0.25 or CHAT_FRAME_FADE_OUT_TIME or 2
+			skin:FadeTo(a, time, on and 1 or nil)
+			if under then
+				under:FadeTo(math.max(0, 2 * a - 1), time)
+			end
+			for _, region in ipairs(along) do
+				FadeTo(region, on and 1 or 0, time)
+			end
+			for _, b in ipairs(tabs) do
+				-- a rest of 0: all of it goes, the tabs too
+				FadeTo(b, on and 1 or rest == 0 and 0 or b.selected and Get("tabSelected") or Get("tabOther"), time)
+			end
+		end
+		function d.Update()
+			local look = Look()
+			local around = big and "expand" or "body"
+			skin:Place(frame, LAYOUT.soft[around], LAYOUT.bordered[around])
+			skin:Show(look)
+			if ChatFrame1Background then
+				skin:SetColor(ChatFrame1Background:GetVertexColor())
+			end
+			if under then
+				under:Place(frame, LAYOUT.soft[around])
+				under:Show(look == "soft" and look or nil)
+				if ChatFrame1Background then
+					under:SetColor(ChatFrame1Background:GetVertexColor())
+				end
+			end
+			if d.changed then
+				d.changed()
+			end
+			if d.row then
+				d.Row(d.row, d.room)
+			end
+			d.Fade(on, true, rest)
+		end
+		Channels.dressed[d] = true
+		d.Update()
+		return d
+	end,
+	Alert = Alert, -- { sound, flash }
+	Terms = Terms,
+	Matches = Matches,
+	Plain = Plain,
+	ChannelKey = ChannelKey,
+	ChannelChoices = ChannelChoices,
+	ClassHex = ClassHex,
+	Ask = Ask,
+	Convs = ConvList,
+	Open = Conversation, -- with, name, class, bn
+	BNKey = BNKey,
+	Alphabets = Skin.Alphabets,
+	FileFor = Skin.FileFor,
+	Lasts = Lasts,
+	Names = Names,
+	Conv = function(with)
+		return convs[with]
+	end,
+	HideMenu = HideMenu,
+	-- where the window's own sizes are kept
+	Store = function()
+		db.expand = type(db.expand) == "table" and db.expand or {}
+		return db.expand
+	end,
+	Watch = function(func)
+		Channels.watch = func
+	end,
+	-- tabs of its own, whose messages are kept between sessions too
+	MoreTabs = function(func)
+		Channels.moreTabs = func
+	end,
+}
 
 end -- the Board
 
@@ -3883,22 +2154,15 @@ local HIDE = { "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton", "Ch
 local buttonsOn = false
 local cog -- Blizzard's menu button, once it is ours
 
--- Speak!'s page in SetGo!
+-- Speak!'s page in the modules' window, else SetGo!'s own page
 function OpenSettings()
-	if not (SetGo and SetGo.Open and SetGo.Select and SetGo.BuildPath) then
-		if SetGo_Toggle then
-			SetGo_Toggle()
-		end
-		return
-	end
-	SetGo.Open()
-	for i, page in ipairs(SetGo.BuildPath("modules") or {}) do
-		if page.key == "module_" .. KEY then
-			SetGo.Select("modules", i)
-			return
-		end
+	if SetGo.OpenModules then
+		SetGo.OpenModules(KEY)
+	elseif SetGo.OpenOptions then
+		SetGo.OpenOptions()
 	end
 end
+ns.board.Settings = OpenSettings
 
 local function LeatrixHidesButtons()
 	return type(LeaPlusDB) == "table" and LeaPlusDB.NoChatButtons == "On"
@@ -3931,7 +2195,7 @@ local function PlaceCog()
 end
 
 local function SetupButtons()
-	if buttonsOn or not Get("buttons") or LeatrixHidesButtons() then
+	if buttonsOn or LeatrixHidesButtons() then
 		return
 	end
 	local button = ChatFrameMenuButton
@@ -3959,7 +2223,8 @@ local function SetupButtons()
 	cog:SetPushedAtlas(COG:format("pressed-"))
 	cog:SetHighlightAtlas(COG:format("hover-"), "BLEND")
 	NewFade(cog)
-	cog:SetAlpha(Active(ChatFrame1) and 1 or Get("buttonAlpha"))
+	-- gone while the mouse is away from the chat
+	cog:SetAlpha(Active(ChatFrame1) and 1 or 0)
 	HideButtons()
 	hooksecurefunc("FCF_SetFullScreenFrame", HideButtons)
 	hooksecurefunc("FCF_ClearFullScreenFrame", HideButtons)
@@ -3981,9 +2246,6 @@ local function SetupButtons()
 				root:CreateButton(L.MENU_TTS, function()
 					ToggleTextToSpeechFrame()
 				end)
-			end
-			if Channels.on then
-				root:CreateButton(L.CHANNELS, Channels.Toggle)
 			end
 			root:CreateButton(L.MENU_SETTINGS, OpenSettings)
 			local voice = C_VoiceChat
@@ -4066,13 +2328,6 @@ end
 -- Following Blizzard's chat
 --------------------------------------------------------------------------------
 
-local function ApplySpacing(name)
-	local frame = _G[name]
-	if frame and frame.SetSpacing then
-		frame:SetSpacing(Get("spacing"))
-	end
-end
-
 local function SetupWindow(name)
 	StyleBody(name)
 	StyleEdit(name)
@@ -4082,10 +2337,17 @@ local function SetupWindow(name)
 		Tabs.Size(name)
 	end
 	ApplyFont(name)
-	ApplySpacing(name)
 end
 
 -- the look changed: every skin shows the other textures
+-- windows of ours dressed as the small chat (Dress, below)
+Channels.dressed = {}
+function Channels.DressAll()
+	for d in pairs(Channels.dressed) do
+		d.Update()
+	end
+end
+
 local function ApplyLook()
 	for frame in pairs(bodies) do
 		PlaceBody(frame)
@@ -4096,13 +2358,14 @@ local function ApplyLook()
 	end
 	Tabs.UpdateAll()
 	PlaceTabs()
+	Channels.DressAll()
 end
 
 function Refresh(chatFrame, duration)
 	FadeBody(chatFrame, duration)
 	Tabs.Update(chatFrame, duration)
 	if cog and chatFrame == ChatFrame1 then
-		FadeTo(cog, Active(chatFrame) and 1 or Get("buttonAlpha"), duration)
+		FadeTo(cog, Active(chatFrame) and 1 or 0, duration)
 	end
 end
 
@@ -4180,10 +2443,6 @@ local function Percent(value)
 	return ("%d%%"):format(math.floor((tonumber(value) or 0) * 100 + 0.5))
 end
 
-local function Pixels(value)
-	return ("%d px"):format(math.floor((tonumber(value) or 0) + 0.5))
-end
-
 local function Whole(value)
 	return ("%d"):format(math.floor((tonumber(value) or 0) + 0.5))
 end
@@ -4193,6 +2452,7 @@ local function EachWindow(fn)
 		for _, name in ipairs(ChatNames()) do
 			fn(name)
 		end
+		Channels.DressAll()
 	end
 end
 
@@ -4219,18 +2479,22 @@ local function Items()
 	-- .reload, read by SetGo!'s ApplyProfile)
 	local chatSize = Setting("chatSize", L.CHAT_SIZE, L.CHAT_SIZE_DESC, function()
 		if not SetGo.applyingModules then
-			StaticPopup_Show("SETGO_CONFIRM", L.POPUP_RELOAD_SIZE, nil, { onAccept = ReloadUI })
+			SetGo.ReloadLater(L.POPUP_RELOAD_SIZE)
 		end
 	end)
 	chatSize.reload = true
-	local spacing = Setting("spacing", L.SPACING, L.SPACING_DESC, EachWindow(ApplySpacing))
 	local bgAlpha = Setting("bgAlpha", L.BG_ALPHA, L.BG_ALPHA_DESC, function()
 		for frame in pairs(bodies) do
 			FadeBody(frame, 0)
 		end
+		Channels.DressAll()
 	end)
-	local selected = Setting("tabSelected", L.TAB_SELECTED, L.TABS_NOTE, Tabs.UpdateAll)
-	local other = Setting("tabOther", L.TAB_OTHER, L.TABS_NOTE, Tabs.UpdateAll)
+	local function TabsChanged()
+		Tabs.UpdateAll()
+		Channels.DressAll()
+	end
+	local selected = Setting("tabSelected", L.TAB_SELECTED, L.TABS_NOTE, TabsChanged)
+	local other = Setting("tabOther", L.TAB_OTHER, L.TABS_NOTE, TabsChanged)
 	local tabSize = Setting("tabSize", L.TAB_SIZE, L.TAB_SIZE_DESC, function()
 		Tabs.SetupFont()
 		for _, name in ipairs(ChatNames()) do
@@ -4245,19 +2509,7 @@ local function Items()
 			end
 			Tabs.Font(name)
 		end
-	end)
-	local glow = Setting("glow", L.GLOW, L.GLOW_DESC, Tabs.Glow)
-	local buttons = Setting("buttons", L.BUTTONS, L.BUTTONS_DESC, function(on)
-		if on then
-			SetupButtons()
-		elseif buttonsOn then
-			StaticPopup_Show("SETGO_CONFIRM", L.POPUP_RELOAD, nil, { onAccept = ReloadUI })
-		end
-	end)
-	local buttonAlpha = Setting("buttonAlpha", L.BUTTON_ALPHA, L.BUTTON_ALPHA_DESC, function()
-		if cog and not Active(ChatFrame1) then
-			FadeTo(cog, Get("buttonAlpha"), 0)
-		end
+		Channels.DressAll()
 	end)
 	local function LookOptions()
 		return { { value = "soft", label = L.LOOK_SOFT }, { value = "bordered", label = L.LOOK_BORDERED } }
@@ -4285,37 +2537,18 @@ local function Items()
 		{ kind = "header", name = L.SEC_LOOK },
 		{ kind = "dropdown", setting = look, settings = { look }, name = L.LOOK, tooltip = L.LOOK_DESC, options = LookOptions },
 		{ kind = "dropdown", setting = font, settings = { font }, name = L.FONT, tooltip = L.FONT_DESC, options = FontOptions },
-		{ kind = "dropdown", setting = chatSize, settings = { chatSize }, name = L.CHAT_SIZE, tooltip = L.CHAT_SIZE_DESC, options = SizeOptions },
-		{ kind = "slider", setting = spacing, settings = { spacing }, name = L.SPACING, tooltip = L.SPACING_DESC, options = Formatted(0, 10, 10, Pixels) },
-		{ kind = "header", name = L.SEC_BACKGROUND },
+		{ kind = "header", name = L.SEC_ALPHA },
+		{ kind = "note", name = L.ALPHA_NOTE },
 		{ kind = "slider", setting = bgAlpha, settings = { bgAlpha }, name = L.BG_ALPHA, tooltip = L.BG_ALPHA_DESC, options = alpha },
-		{ kind = "note", name = L.BG_NOTE },
-		{ kind = "header", name = L.SEC_TABS },
-		{ kind = "note", name = L.TABS_NOTE },
 		{ kind = "slider", setting = selected, settings = { selected }, name = L.TAB_SELECTED, tooltip = L.TABS_NOTE, options = alpha },
 		{ kind = "slider", setting = other, settings = { other }, name = L.TAB_OTHER, tooltip = L.TABS_NOTE, options = alpha },
+		{ kind = "header", name = L.SEC_SIZE },
+		{ kind = "dropdown", setting = chatSize, settings = { chatSize }, name = L.CHAT_SIZE, tooltip = L.CHAT_SIZE_DESC, options = SizeOptions },
 		{ kind = "slider", setting = tabSize, settings = { tabSize }, name = L.TAB_SIZE, tooltip = L.TAB_SIZE_DESC, options = Formatted(8, 18, 10, Whole) },
-		{ kind = "checkbox", setting = glow, settings = { glow }, name = L.GLOW, tooltip = L.GLOW_DESC },
-		{ kind = "header", name = L.SEC_BUTTONS },
-		{ kind = "checkbox", setting = buttons, settings = { buttons }, name = L.BUTTONS, tooltip = L.BUTTONS_DESC },
-		{ kind = "slider", setting = buttonAlpha, settings = { buttonAlpha }, name = L.BUTTON_ALPHA, tooltip = L.BUTTON_ALPHA_DESC, options = alpha },
 	}
-	if LeatrixHidesButtons() then
-		items[#items + 1] = { kind = "note", name = L.LEATRIX }
-	end
-	local channels = Setting("channels", L.SET_CHANNELS, L.SET_CHANNELS_DESC, function(on)
-		if on then
-			Channels.Start()
-		else
-			Channels.Stop()
-		end
-	end)
-	local channelsFont = Setting("channelsFont", L.SET_FONT, L.SET_FONT_DESC, Channels.FontChanged)
 	items[#items + 1] = { kind = "header", name = L.SEC_CHANNELS }
 	items[#items + 1] = { kind = "note", name = L.CHANNELS_NOTE }
-	items[#items + 1] = { kind = "checkbox", setting = channels, settings = { channels }, name = L.SET_CHANNELS, tooltip = L.SET_CHANNELS_DESC, newKey = "board" }
-	items[#items + 1] = { kind = "slider", setting = channelsFont, settings = { channelsFont }, name = L.SET_FONT, tooltip = L.SET_FONT_DESC, options = Formatted(10, 20, 10, Whole) }
-	items[#items + 1] = { kind = "keybind", action = "SETGO_SPEAK_CHANNELS", name = L.KEY, tooltip = L.KEY_DESC, profileOnly = true }
+	items[#items + 1] = { kind = "keybind", action = "SETGO_SPEAK_CHANNELS", name = L.KEY, tooltip = L.KEY_DESC }
 	return items
 end
 
@@ -4343,6 +2576,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 			db = SetGoSpeakDB
 			SetGoSpeakCharDB = type(SetGoSpeakCharDB) == "table" and SetGoSpeakCharDB or {}
 			Channels.Load(SetGoSpeakCharDB.history)
+			-- until 30/12 the expanded chat could be switched off
+			db.channels = nil
 			-- the Bordered look was first called Tooltip
 			if db.look == "tooltip" then
 				db.look = "bordered"
@@ -4352,10 +2587,6 @@ events:SetScript("OnEvent", function(_, event, arg1)
 					if db[k] == nil then
 						db[k] = v
 					end
-				end
-				-- the old cog followed the selected tab
-				if db.buttonAlpha == nil and SetGoChatDB.tabSelected ~= nil then
-					db.buttonAlpha = SetGoChatDB.tabSelected
 				end
 				db.copied = true
 			end
@@ -4383,9 +2614,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		if not SetGo.ModuleOn(KEY) then
 			return
 		end
-		if Get("channels") then
-			Channels.Start()
-		end
+		Channels.Start()
 		-- after Blizzard has set up the chat windows
 		C_Timer.After(0, Start)
 	end

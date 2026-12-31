@@ -32,7 +32,7 @@ local T = {
 	CHAT_NOTE = "Warnings (in combat, not ready yet, no room, something failed) always show.",
 	MODULES = "Modules",
 	MODULES_ON = "Use SetGo!'s modules *",
-	MODULES_ON_DESC = "Off: Fetch!, Look!, Speak! and Hide! are switched off and leave the profiles' Addons tab. Changes after a reload.",
+	MODULES_ON_DESC = "Off: Fetch!, Speak!, Hide!, BlessYou! and Switch! are switched off. Changes after a reload.",
 	ERRORS = "Errors",
 	ERRORS_COUNT = "%d errors kept (the last 20, from SetGo! and its modules).",
 	ERRORS_NONE = "No errors kept.",
@@ -48,7 +48,7 @@ local T = {
 	RELOAD_LEGEND = "* These changes require a reload.",
 	POPUP_RELOAD = "Reload the interface now?",
 	NO_CHANGELOG = "No changelog in this version.",
-	NEW_WINDOW_TIP = "SetGo!'s window has changed: your profiles are on the left, each with its tabs, and SetGo!'s settings are under the gear.",
+	NEW_WINDOW_TIP = "SetGo!'s window has changed: your profiles are on the left, each with its tabs. SetGo!'s settings and the backups are in the game's Options, under AddOns.",
 }
 
 if GetLocale() == "ptBR" then
@@ -72,7 +72,7 @@ if GetLocale() == "ptBR" then
 	T.CHAT_NOTE = "Os avisos (em combate, ainda a carregar, sem lugar, algo falhou) aparecem sempre."
 	T.MODULES = "Módulos"
 	T.MODULES_ON = "Usar os módulos do SetGo! *"
-	T.MODULES_ON_DESC = "Desligado: o Fetch!, o Look!, o Speak! e o Hide! ficam desligados e saem da aba Addons dos perfis. Muda depois de recarregar."
+	T.MODULES_ON_DESC = "Desligado: o Fetch!, o Speak!, o Hide!, o BlessYou! e o Switch! ficam desligados. Muda depois de recarregar."
 	T.ERRORS = "Erros"
 	T.ERRORS_COUNT = "%d erros guardados (os últimos 20, do SetGo! e dos módulos)."
 	T.ERRORS_NONE = "Nenhum erro guardado."
@@ -358,6 +358,21 @@ local function Items()
 		{ kind = "checkbox", setting = modulesOn, settings = { modulesOn }, name = T.MODULES_ON, tooltip = T.MODULES_ON_DESC },
 	}
 	if not (ns.db and ns.db.modulesOff) then
+		-- each one on or off, for the account (the interface reloads after asking)
+		local switches = groups[#groups]
+		for _, m in ipairs(ns.KNOWN_MODULES) do
+			if ns.AddonInstalled(m.addon) then
+				local name = L[m.title] .. " *"
+				local tip = (L[m.desc] or "") .. "\n\n" .. L.MODULE_SWITCH_DESC
+				local s = ns.Pseudo("SETGO_MODULE_" .. m.key:upper(), name, tip, true, function()
+					return ns.ModuleAccountOn(m.key)
+				end, function(on)
+					ns.SetModuleOn(m.key, on)
+					Confirm(L.POPUP_RELOAD_MODULES, ReloadUI)
+				end)
+				switches[#switches + 1] = { kind = "checkbox", indent = true, setting = s, settings = { s }, name = name, tooltip = tip }
+			end
+		end
 		for _, def in ipairs(ns.modules or {}) do
 			local ok, list = pcall(def.items or function() end)
 			local own = { { kind = "header", name = def.title or def.key } }
@@ -412,6 +427,7 @@ local function Items()
 					ns.Print(L.MSG_COMBAT)
 					return
 				end
+				ns.CloseGameOptions()
 				ns.PlayTour()
 			end, 24)
 			tour:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -y)
@@ -464,33 +480,57 @@ end
 local function ShowTab(tab)
 	page.tab = tab
 	for key, t in pairs(page.tabs) do
-		if t.SetOn then
-			t:SetOn(key == tab)
-		end
+		t:SetOn(key == tab)
 	end
 	page.settings:SetShown(tab == "settings")
 	page.changelog:SetShown(tab == "changelog")
 	page.legend:SetShown(tab == "settings")
 end
 
-function ns.CreateSettingsPage()
-	local U = ns.ui
-	local rightPage = U.rightPage
-	page = CreateFrame("Frame", nil, rightPage)
-	page:SetAllPoints()
-	page:Hide()
-	rightPage.settings = page
-	local PAD, TOP = U.PAD, U.PAD_TOP
-	local width = U.PAGE_W - PAD * 2
-	local listW = width - 22
+local PAD, TOP = 14, 10
+local BAR = 26 -- the scroll bar's room
 
-	page.title = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
-	Try(page.title.SetFont, page.title, "Fonts\\FRIZQT__.TTF", 20, "")
-	page.title:SetPoint("TOPLEFT", PAD + 4, -(TOP + 4))
-	page.title:SetText(T.TITLE)
+-- the window behind the game's Options
+local function CloseOptions()
+	if SettingsPanel and SettingsPanel:IsShown() then
+		HideUIPanel(SettingsPanel)
+	end
+end
+ns.CloseGameOptions = CloseOptions
+
+local function PageTitle(parent, text)
+	local title = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+	Try(title.SetFont, title, "Fonts\\FRIZQT__.TTF", 20, "")
+	title:SetPoint("TOPLEFT", PAD, -(TOP + 4))
+	title:SetText(text)
+	return title
+end
+
+-- a scroll frame filling the page from top down, bottom left under it
+local function FillScroll(parent, width, top, bottom)
+	local scroll, child = NewScroll(parent, width, 10)
+	scroll:ClearAllPoints()
+	scroll:SetPoint("TOPLEFT", PAD, -top)
+	scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMLEFT", PAD + width, bottom)
+	return scroll, child
+end
+
+-- SetGo!'s page in the game's Options (Init.lua), made the first time it
+-- shows. room: the page's width there.
+function ns.CreateSettingsPage(parent, room)
+	local width = room - PAD * 2
+	local listW = width - BAR
+	page = CreateFrame("Frame", nil, parent)
+	page:SetAllPoints()
+	PageTitle(page, L.ADDON)
+	local open = W.Button(page, 150, L.OPEN, function()
+		CloseOptions()
+		ns.Open()
+	end, 24)
+	open:SetPoint("TOPRIGHT", page, "TOPLEFT", PAD + listW, -(TOP + 2))
 
 	-- the tabs: Blizzard's top tabs
-	local HEAD_H, TAB_H = 50, 28
+	local HEAD_H, TAB_H = 40, 28
 	page.tabs = {}
 	local prev
 	for _, tab in ipairs({ "settings", "changelog" }) do
@@ -519,22 +559,18 @@ function ns.CreateSettingsPage()
 	rule:SetHeight(1)
 	rule:SetColorTexture(1, 1, 1, 0.25)
 	rule:SetPoint("TOPLEFT", PAD, -(TOP + HEAD_H + TAB_H))
-	rule:SetPoint("TOPRIGHT", -PAD, -(TOP + HEAD_H + TAB_H))
-
-	local bodyTop = TOP + HEAD_H + TAB_H + 18
-	local bodyH = 564 - bodyTop - 30
+	rule:SetPoint("TOPRIGHT", page, "TOPLEFT", PAD + listW, -(TOP + HEAD_H + TAB_H))
+	local bodyTop = TOP + HEAD_H + TAB_H + 14
 
 	-- Settings: the cards
-	local scroll, child = NewScroll(page, listW, bodyH)
-	scroll:SetPoint("TOPLEFT", PAD, -bodyTop)
+	local scroll, child = FillScroll(page, listW, bodyTop, 30)
 	child:SetHeight(Boxes(child, Items(), listW - 2) + 4)
 	page.settings, page.settingsChild = scroll, child
 	page.legend = W.Text(page, W.FONT_SMALL, width, T.RELOAD_LEGEND, 0.8)
-	page.legend:SetPoint("TOPLEFT", PAD, -(bodyTop + bodyH + 8))
+	page.legend:SetPoint("BOTTOMLEFT", PAD, 8)
 
 	-- Changelog: the text of each version, newest first
-	local cscroll, cchild = NewScroll(page, listW, bodyH + 22)
-	cscroll:SetPoint("TOPLEFT", PAD, -bodyTop)
+	local cscroll, cchild = FillScroll(page, listW, bodyTop, 8)
 	local text = W.Text(cchild, W.FONT_BODY, listW - 8, "")
 	text:SetPoint("TOPLEFT", 0, 0)
 	local parts = {}
@@ -548,18 +584,34 @@ function ns.CreateSettingsPage()
 	ShowTab("settings")
 end
 
+-- The backups' page, under SetGo!'s in the game's Options
+local backup
+function ns.CreateBackupPage(parent, room)
+	local width = room - PAD * 2
+	local listW = width - BAR
+	backup = CreateFrame("Frame", nil, parent)
+	backup:SetAllPoints()
+	PageTitle(backup, L.BACKUP_TITLE)
+	local note = W.Text(backup, W.FONT_SMALL, listW, L.BACKUP_NOTE, 0.85)
+	note:SetPoint("TOPLEFT", PAD, -(TOP + 34))
+	local top = TOP + 34 + (tonumber(note:GetStringHeight()) or 24) + 14
+	local _, child = FillScroll(backup, listW, top, 8)
+	backup.child = child
+	local _, groups = ns.ui.Grouped(ns.BackupItems())
+	child:SetHeight(Boxes(child, groups, listW - 2) + 4)
+end
+
+-- every control on the page that shows, as things are now
 function ns.RefreshSettingsPage()
-	if not (page and page:IsShown()) then
-		return
-	end
-	for _, refresh in ipairs(page.settingsChild.refreshers) do
+	local child = page and page:IsVisible() and page.settingsChild or backup and backup:IsVisible() and backup.child
+	for _, refresh in ipairs(child and child.refreshers or {}) do
 		refresh()
 	end
 end
 
--- the window size applies at once on this page (no Apply button here)
+-- the window size applies at once on this page
 hooksecurefunc(ns, "Set", function(setting)
-	if page and page:IsShown() and ns.ScaleWaiting and ns.ScaleWaiting() and ns.ApplyScaleDraft then
+	if page and page:IsVisible() and ns.ScaleWaiting and ns.ScaleWaiting() and ns.ApplyScaleDraft then
 		C_Timer.After(0, function()
 			Try(ns.ApplyScaleDraft)
 		end)

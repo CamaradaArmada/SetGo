@@ -8,6 +8,35 @@ local _, ns = ...
 
 ns.CHANGELOG = {
 	{
+		version = "1.7.0",
+		title = "SetGo! 1.7.0",
+		text = [[
+|cffffd100New features|r
+• SetGo! in Edit Mode: a round SetGo! button on the Edit Mode window opens every module and the UI Tweaks, to change them while you see the result. The same window opens from the minimap button's menu.
+• Options per layout: the options of Fetch!, Hide!, Speak! and BlessYou!, and the UI Tweaks, are kept for each Edit Mode layout. Changing layout puts its own on. Yours carry over to every layout.
+• SetGo! XP Bar and SetGo! Menu: SetGo!'s own experience bar and game menu, instead of Blizzard's. Move them and set their size and style in Edit Mode.
+• SetGo! Toasts: a new UI Tweak. Loot, achievement and other pop-ups, and the loot rolls, where you want them; the pop-ups can wait for the end of combat.
+• Damage meter: new UI Tweaks to fade its title bar, stretch it with the mouse, and choose the bars' direction and order.
+• Speak! Expanded chat (replaces the Chat Board): a bigger window over the chat, with its tabs, your own tabs, whispers and friends online. Pin tabs to keep them on screen.
+• Fetch! Combat wheel: a button's key opens the wheel at once, in combat too. Point at a slot and let go to use it.
+• BlessYou!: reminders for tracking skills and weapon oils, and for Righteous Fury when your role is tank.
+
+|cffffd100Improvements|r
+• Quick Menu: it opens in combat too, and changes your profile and equipment set. A plus shows or hides the other addons' buttons.
+• SetGo!'s settings and the backups are in the game's Options, under AddOns.
+• Profiles: keybinds and bar slots are always the profile's own, each profile can switch modules off, and you can have up to six favorites.
+• BlessYou!: its windows are moved in Edit Mode, all your class's buffs share one reminder, and a party member's buff is changed from the menu on their unit frame.
+• Fetch!: flyouts open away from the nearer edge of the screen.
+
+|cffffd100Removed|r
+• The Look! module and the Quick Menu's Quiet!. You can delete the SetGo_Look folder if it is still there.
+
+|cffffd100Fixes|r
+• A profile's keybinds are no longer lost when applying it reloads the interface.
+• The glow on shared quests no longer blinks.
+• BlessYou!'s macro no longer clears what you are typing in the macro window.]],
+	},
+	{
 		version = "1.6.0",
 		title = "SetGo! 1.6.0",
 		text = [[

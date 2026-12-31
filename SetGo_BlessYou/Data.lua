@@ -11,6 +11,7 @@ local _, ns = ...
 -- self = only ever on the player
 -- skip = classes that don't need it (no mana)
 -- off = not reminded until set on the page
+-- tank = only while your role in the group is tank, in the macro too
 -- dur = how long it usually lasts, in minutes (the page's slider)
 --------------------------------------------------------------------------------
 
@@ -58,6 +59,7 @@ D.BUFFS = {
 		-- an aura on the stance bar: reminded while none is on
 		{ key = "AURA", stance = true },
 		{ key = "BLESSING", dur = 60, blessing = true },
+		{ key = "FURY", dur = 30, self = true, tank = true, ranks = { { 25780, 16 } } }, -- Righteous Fury
 	},
 	ROGUE = {},
 }
@@ -112,6 +114,31 @@ D.STONES = {
 	BLUNT = { 18262, 12643, 7965, 3241, 3240, 3239 }, -- elemental sharpening stone (any weapon), dense, solid, heavy, coarse, rough weightstone
 	ANY = { 18262 },
 }
+-- oils go on any of those weapons; best first
+D.OILS = {
+	20749, 20748, 20750, 20747, 20746, 20745, 20744, -- Brilliant Wizard, Brilliant Mana, Wizard, Lesser Mana, Lesser Wizard, Minor Mana, Minor Wizard
+	3829, 3824, -- Frost Oil, Shadow Oil
+}
+-- these classes take an oil before a stone, the others a stone first
+D.OIL_FIRST = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true }
+
+-- what goes on this kind of weapon for this class, in order
+local weaponItems = {}
+function D.WeaponItems(kind, class)
+	local first = D.OIL_FIRST[class] or false
+	local id = kind .. tostring(first)
+	local list = weaponItems[id]
+	if not list then
+		list = {}
+		for _, from in ipairs(first and { D.OILS, D.STONES[kind] } or { D.STONES[kind], D.OILS }) do
+			for _, item in ipairs(from) do
+				list[#list + 1] = item
+			end
+		end
+		weaponItems[id] = list
+	end
+	return list
+end
 -- weapon subclass -> which stones
 D.WEAPON_KIND = {
 	[0] = "EDGED", [1] = "EDGED", [6] = "EDGED", [7] = "EDGED", [8] = "EDGED", [15] = "EDGED",
@@ -135,6 +162,15 @@ D.CONSUMABLES = {
 	{ key = "STONE", dur = 30, stone = true, default = "ALWAYS" },
 	{ key = "FLASK", dur = 120, flask = true, default = "GROUP" },
 }
+
+-- Tracking skills, for every class: reminded while none is on, the last one
+-- used first, else the first of these you know. also = counts as one on, never
+-- offered (the druid's needs cat form).
+D.TRACKING = { key = "TRACKING", tracking = true, off = true, also = 5225, spells = {
+	2383, 2580, 2481, -- Find Herbs, Find Minerals, Find Treasure
+	1494, 19883, 19884, 19885, 19880, 19878, 19882, 19879, -- the hunter's: Beasts, Humanoids, Undead, Hidden, Elementals, Demons, Giants, Dragonkin
+	5502, 5500, 43308, -- Sense Undead, Sense Demons, Find Fish
+} }
 
 -- a group version once this many in one party need it
 D.GROUP_MIN = 3

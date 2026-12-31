@@ -5,11 +5,11 @@ local Try = ns.Try
 --------------------------------------------------------------------------------
 -- The window: Blizzard's portrait frame, as its collections. On the left a
 -- narrow column: the player's profiles as cards, + New (a menu: Blizzard's
--- layouts, SetGo!'s presets, a copy, an import, an empty one), and the
--- backup at the bottom. On the right, what is chosen: a profile (its form is
--- in ProfileForm.lua: Layout, Modules, Addons), or a page the gear opens
--- (SetGo!'s, a module's, the backups) or the wrench next to it (Interface
--- Tweaks, the account's).
+-- layouts, SetGo!'s presets, a copy, an import, an empty one). On the right,
+-- the profile chosen (its form is in ProfileForm.lua: Layout, Addons), or a
+-- module's page when the module itself opens it. SetGo!'s settings and the
+-- backups are in the game's Options, under AddOns (Settings.lua); the modules
+-- and the UI Tweaks in Edit Mode.
 --------------------------------------------------------------------------------
 
 local COL_W = 200 -- the profiles' column
@@ -68,22 +68,6 @@ local U = { PAD = PAD, PAD_TOP = PAD_TOP, PAGE_W = PAGE_W, state = state }
 ns.ui = U
 
 local UpdateChrome -- forward
-
--- The pages outside the profiles and modules: UI Tweaks, the settings, the
--- backups. They show a back button, to where the player was when the first
--- of them opened.
-local sideFrom
-local function OnSide()
-	return state.mode == "settings"
-		or (state.mode == "pages" and state.group == "setgo" and (state.index == 2 or state.index == 3))
-end
-local function RememberSide()
-	if not OnSide() then
-		sideFrom = { mode = state.mode, group = state.group, index = state.index,
-			edit = ns.creating and ns.creating.edit }
-	end
-end
-
 
 --------------------------------------------------------------------------------
 -- Popups (Blizzard's own StaticPopup dialogs)
@@ -218,50 +202,6 @@ local function CreateBook()
 	book.home = CreateFrame("Frame", nil, book)
 	book.home:Hide()
 
-	-- the settings: SetGo!'s page, the modules' pages, the backups. A
-	-- button with its name, as Blizzard's panels have them
-	local function TextButton(text)
-		local b = W.Button(book, 80, text, nil, 22)
-		b:SetWidth(math.max(70, (b:GetFontString() and b:GetFontString():GetStringWidth() or 50) + 26))
-		return b
-	end
-	book.gear = TextButton(ns.G("SETTINGS", "Settings"))
-	book.gear:SetPoint("RIGHT", book, "TOPRIGHT", -14, -40)
-	book.gear:SetScript("OnClick", function(self)
-		ns.GearMenu(self)
-	end)
-	W.TipScripts(book.gear, L.GEAR, L.GEAR_DESC)
-	-- Blizzard's "New" beside it until the settings page is opened
-	if ns.IsNew and ns.IsNew("settings") and C_XMLUtil and C_XMLUtil.GetTemplateInfo
-		and C_XMLUtil.GetTemplateInfo("NewFeatureLabelNoAnimateTemplate") then
-		local label = CreateFrame("Frame", nil, book.gear, "NewFeatureLabelNoAnimateTemplate")
-		label:SetPoint("RIGHT", book.gear, "LEFT", -4, 0)
-		label:Show()
-		book.gear.newLabel = label
-	end
-
-	-- UI Tweaks (Tweaks.lua), left of the settings: the account's, for
-	-- every profile, so out of the profiles' form
-	book.tweaks = TextButton(L.TWEAKS_TITLE)
-	book.tweaks:SetPoint("RIGHT", book.gear, "LEFT", -6, 0)
-	book.tweaks:SetScript("OnClick", function()
-		ns.TweaksPage()
-	end)
-	W.TipScripts(book.tweaks, L.TWEAKS_TITLE, L.TWEAKS_BUTTON_DESC)
-	-- Blizzard's "New" beside it while a new tweak is unseen; then the
-	-- gear's "New" goes left of it
-	if ns.TweaksNew and ns.TweaksNew() and C_XMLUtil and C_XMLUtil.GetTemplateInfo
-		and C_XMLUtil.GetTemplateInfo("NewFeatureLabelNoAnimateTemplate") then
-		local label = CreateFrame("Frame", nil, book.tweaks, "NewFeatureLabelNoAnimateTemplate")
-		label:SetPoint("RIGHT", book.tweaks, "LEFT", -4, 0)
-		label:Show()
-		book.tweaks.newLabel = label
-	end
-	if book.gear.newLabel then
-		book.gear.newLabel:ClearAllPoints()
-		book.gear.newLabel:SetPoint("RIGHT", book.tweaks, "LEFT", -4, 0)
-	end
-
 	-- the column: a plain dark ground, see-through
 	local left = CreateFrame("Frame", nil, book)
 	left:SetPoint("TOPLEFT", 8, -PANELS_TOP)
@@ -335,12 +275,24 @@ local function InfoFor(pf, width, rowY, title, text)
 	pf.lastInfo = info
 end
 
+-- a row that can be greyed (item.disabled, a function): on a frame of its
+-- own over the page, so that it fades whole
+local function RowFrame(pf, width)
+	local row = CreateFrame("Frame", nil, pf)
+	row:SetPoint("TOPLEFT")
+	row:SetSize(width, 1)
+	row.refreshers = pf.refreshers
+	return row
+end
+
 local function RenderItems(pf, items, y, width)
 	local CW = width or CW
 	-- the row a note goes with: its header's, else the last row's
 	local rowY, rowTitle
 	for _, item in ipairs(items) do
 		local kind = item.kind
+		local greys = type(item.disabled) == "function"
+		local row, control = greys and RowFrame(pf, CW) or pf, nil
 		if kind ~= "note" then
 			rowY, rowTitle = y, item.name
 		end
@@ -349,11 +301,11 @@ local function RenderItems(pf, items, y, width)
 		elseif kind == "title" then
 			y = W.Title(pf, y, CW, item.name)
 		elseif kind == "checkbox" then
-			y = W.Checkbox(pf, y, CW, item.indent, Label(item), item.tooltip, Getter(item.setting), Setter(item.setting))
+			y, control = W.Checkbox(row, y, CW, item.indent, Label(item), item.tooltip, Getter(item.setting), Setter(item.setting))
 		elseif kind == "dropdown" then
-			y = W.Dropdown(pf, y, CW, item.indent, Label(item), item.tooltip, item.options, Getter(item.setting), Setter(item.setting))
+			y, control = W.Dropdown(row, y, CW, item.indent, Label(item), item.tooltip, item.options, Getter(item.setting), Setter(item.setting))
 		elseif kind == "slider" then
-			y = W.Slider(pf, y, CW, item.indent, Label(item), item.tooltip, item.options, Getter(item.setting), Setter(item.setting))
+			y, control = W.Slider(row, y, CW, item.indent, Label(item), item.tooltip, item.options, Getter(item.setting), Setter(item.setting))
 		elseif kind == "cbslider" then
 			-- the box and its slider on one line, as Blizzard's
 			y = W.CheckSlider(pf, y, CW, item.indent, Label(item), item.tooltip, Getter(item.setting), Setter(item.setting),
@@ -398,6 +350,16 @@ local function RenderItems(pf, items, y, width)
 				-- shown by BugSack, not swallowed
 				geterrorhandler()(newY)
 			end
+		end
+		if greys and control then
+			-- after the control's own refresh
+			table.insert(pf.refreshers, function()
+				local off = item.disabled() and true or false
+				if control.SetEnabled then
+					pcall(control.SetEnabled, control, not off)
+				end
+				row:SetAlpha(off and 0.45 or 1)
+			end)
 		end
 	end
 	return y
@@ -454,6 +416,7 @@ local function Grouped(items)
 	end
 	return lead, groups
 end
+U.Grouped = Grouped
 
 local function NewPage(width)
 	local pf = CreateFrame("Frame", nil, rightPage.scroll)
@@ -503,27 +466,9 @@ end
 
 local TAB_H = 26
 
--- what the Modules and SetGo! tabs list; group = the right page
-local function Entries(tab)
-	if tab == "modules" then
-		local list = {}
-		for i, page in ipairs(ns.BuildPath("modules")) do
-			list[#list + 1] = { label = page.title, group = "modules", index = i }
-		end
-		return list
-	end
-	-- SetGo!'s page, the UI Tweaks (Tweaks.lua), then the Backup page
-	-- (Backup.lua)
-	return {
-		{ label = L.SETGO_TITLE, group = "setgo", index = 1 },
-		{ label = L.TWEAKS_TITLE, group = "setgo", index = 2 },
-		{ label = L.BACKUP_TITLE, group = "setgo", index = 3 },
-	}
-end
-
 -- the tab a group lives in
 local TAB_OF = {
-	newpreset = "presets", modules = "modules", setgo = "settings", settings = "settings",
+	newpreset = "presets", modules = "modules",
 }
 
 -- groups paged with the arrows (none now: the game's option pages are
@@ -1022,22 +967,8 @@ function ns.StopProfileDrag(b)
 	end
 end
 
--- the backup card at the bottom of the column: when the last one was made
-local function FillBackup()
-	local card = leftPage.nav.backup
-	if not card then
-		return
-	end
-	local list = ns.Backups and ns.Backups() or {}
-	local last = list[1] and list[1].at
-	card.when:SetText(last and L.BACKUP_LAST:format(date("%d/%m/%Y", last)) or L.BACKUP_NONE_YET)
-	local open = state.group == "setgo" and state.index == 3 and not ns.creating
-	card.selected:SetShown(open)
-end
-
 local function RefreshList()
 	FillSlots()
-	FillBackup()
 end
 
 local function CreateNav()
@@ -1053,79 +984,6 @@ local function CreateNav()
 	cards:SetPoint("TOPLEFT", 6, -6)
 	cards:SetSize(SLOT_W, (ns.MAX_PROFILES + 1) * (OPTION_H + GAP))
 	nav.optionsList = cards
-
-	-- the backups, at the bottom: when the last one was made
-	local card = CreateFrame("Button", nil, nav)
-	card:SetSize(SLOT_W, OPTION_H)
-	card:SetPoint("BOTTOMLEFT", 6, 6)
-	CardArt(card)
-	card.title = W.Text(card, W.FONT_BODY, SLOT_W - 20, L.BACKUP_TITLE)
-	card.title:SetPoint("BOTTOMLEFT", card, "LEFT", 14, 1)
-	card.when = W.Text(card, W.FONT_SMALL, SLOT_W - 20, "", 0.8)
-	card.when:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-	card:SetScript("OnClick", function()
-		RememberSide()
-		ns.LeaveForm(function()
-			ns.Select("setgo", 3)
-		end)
-	end)
-	W.TipScripts(card, L.BACKUP_TITLE, L.BACKUP_NOTE, true)
-	nav.backup = card
-end
-
--- new tweaks not seen yet (Changelog.lua: the "tweaks" ones)
-function ns.TweaksNew()
-	for key, where in pairs(ns.NEW_FEATURES or {}) do
-		if where == "tweaks" and ns.IsNew(key) then
-			return true
-		end
-	end
-	return false
-end
-
--- The wrench: the Interface Tweaks page, on the right; its new ones seen
-function ns.TweaksPage()
-	RememberSide()
-	ns.LeaveForm(function()
-		ns.Select("setgo", 2)
-		for key, where in pairs(ns.NEW_FEATURES or {}) do
-			if where == "tweaks" then
-				ns.SeeNew(key)
-			end
-		end
-		local b = book and book.tweaks
-		if b and b.newLabel then
-			b.newLabel:Hide()
-		end
-	end)
-end
-
--- The back button (UI Tweaks, settings, backups): the page they were opened
--- from (a profile's form that wasn't saved yet: the profiles)
-function ns.SideBack()
-	local from = sideFrom
-	sideFrom = nil
-	if from and from.mode == "pages" and from.group
-		and not (from.group == "setgo" and (from.index == 2 or from.index == 3)) then
-		ns.Select(from.group, from.index)
-	elseif from and from.mode == "newpreset" and from.edit and ns.ProfileOf(from.edit) then
-		ns.OpenForm(from.edit)
-	else
-		ns.GoHome()
-	end
-end
-
--- The gear: SetGo!'s settings page (Settings.lua), on the right
-function ns.GearMenu()
-	RememberSide()
-	ns.LeaveForm(function()
-		ns.Select("settings")
-		ns.SeeNew("settings")
-		local gear = book and book.gear
-		if gear and gear.newLabel then
-			gear.newLabel:Hide()
-		end
-	end)
 end
 
 --------------------------------------------------------------------------------
@@ -1220,15 +1078,14 @@ local function CreatePages()
 		ns.DefaultsMenu(self)
 	end)
 	W.TipScripts(rp.defaults, L.DEFAULTS_BUTTON, L.DEFAULTS_BUTTON_DESC)
-	-- UI Tweaks, settings or backups open: back, a red button with an arrow,
-	-- left of UI Tweaks' button (placed in UpdateChrome). On the book: the
-	-- settings page isn't on this one.
+	-- a module's page open: back to the profiles, a red button with an arrow
 	rp.back = IconBox(book or rp, { "common-icon-backarrow", "common-icon-arrow-left", "NPE_ArrowLeft" }, "<",
 		function()
-			ns.SideBack()
+			ns.GoHome()
 		end)
 	rp.back.icon:SetSize(13, 13)
 	W.TipScripts(rp.back, ns.G("BACK", "Back"))
+	rp.back:SetPoint("RIGHT", book or rp, "TOPRIGHT", -14, -40)
 	rp.back:Hide()
 	rp.prev = W.PageArrow(rp, "Prev", function()
 		ns.ShowIndex(state.index - 1)
@@ -1361,27 +1218,13 @@ end
 -- Groups and pages
 --------------------------------------------------------------------------------
 
--- pages of a group: the game's options, the modules, or ours
+-- pages of a group: the modules
 local function PagesOf(group)
-	if group == "setgo" then
-		return {
-			{ key = "setgo", title = L.SETGO_TITLE, items = ns.SetGoItems(), own = true },
-			{ key = "tweaks", title = L.TWEAKS_TITLE, items = ns.TweaksItems(), own = true, boxed = true },
-			{ key = "backup", title = L.BACKUP_TITLE, items = ns.BackupItems(), own = true },
-		}
-	end
 	return ns.BuildPath(group)
 end
 
--- the header of a module's page, or SetGo!'s
+-- the header of a module's page
 local function PageHead(page)
-	if page.own and page.key == "tweaks" then
-		return { icon = ns.TWEAKS_ICON, name = L.TWEAKS_TITLE, desc = L.TWEAKS_DESC }
-	elseif page.own and page.key == "backup" then
-		return { icon = ns.ICON, name = L.BACKUP_TITLE, desc = L.BACKUP_NOTE }
-	elseif page.own then
-		return { icon = ns.ICON, name = L.SETGO_TITLE, desc = L.SETGO_PAGE_DESC }
-	end
 	local key = type(page.key) == "string" and page.key:match("^module_(.+)$")
 	for _, m in ipairs(key and ns.KNOWN_MODULES or {}) do
 		if m.key == key then
@@ -1391,18 +1234,18 @@ local function PageHead(page)
 end
 
 local GROUP_NAMES = {
-	modules = "MODULES", setgo = "SETGO_TITLE",
+	modules = "MODULES",
 }
 
--- the gear's pages: their own name in the band
+-- a module's page: its own name in the band
 local function PageName()
 	local page = state.pages and state.index and state.pages[state.index]
 	return page and page.title
 end
 
 -- the right page's own frames, one per mode
-local MODES = { "pages", "newpreset", "settings" }
-local SPECIAL = { newpreset = true, settings = true }
+local MODES = { "pages", "newpreset" }
+local SPECIAL = { newpreset = true }
 
 -- the profile form shows on the right page (any of its tabs)
 local function OnForm()
@@ -1414,9 +1257,6 @@ local function Crumb()
 	local group = state.group
 	if OnForm() then
 		return L.YOUR_PRESETS
-	end
-	if group == "settings" then
-		return ns.SETTINGS_L and ns.SETTINGS_L.TITLE or L.SETGO_TITLE
 	end
 	if PageName() then
 		return PageName()
@@ -1469,28 +1309,15 @@ UpdateChrome = function()
 	end
 	local rp = rightPage.pages
 	-- Changes waiting (a module page's Blizzard setting): Apply puts them on
-	-- this character. The Modules tab: Save to active profile.
-	local group = state.group
-	-- SetGo!'s page: the window size waiting counts as one
-	local extra = (group == "setgo" and ns.ScaleWaiting and ns.ScaleWaiting()) and 1 or 0
-	local staging = state.mode == "pages" and ns.CountStaged() + extra > 0
-	local saving = group == "modules"
+	-- this character.
+	local staging = state.mode == "pages" and ns.CountStaged() > 0
 	rp.main:SetShown(staging)
-	rp.save:SetShown(saving)
+	rp.save:Hide() -- profiles don't keep the modules
 	rp.pending:SetShown(staging)
 	rp.discard:SetShown(staging)
-	-- UI Tweaks, settings, backups: the back button, left of UI Tweaks'
-	-- button (or of the gear's "New", when that sits there)
-	local onSide = OnSide()
-	rp.back:SetShown(onSide)
-	if onSide and book then
-		local gearNew = book.gear and book.gear.newLabel
-		local nextTo = (gearNew and gearNew:IsShown()) and gearNew or book.tweaks
-		rp.back:ClearAllPoints()
-		rp.back:SetPoint("RIGHT", nextTo, "LEFT", -6, 0)
-	end
+	rp.back:SetShown(state.mode == "pages")
 	-- no bottom buttons: the page goes down to the bottom
-	local room = (staging or saving) and 76 or 14
+	local room = staging and 76 or 14
 	if rp.bottomRoom ~= room then
 		rp.bottomRoom = room
 		rightPage.scroll:SetPoint("BOTTOMRIGHT", -(PAD + 14), room)
@@ -1509,7 +1336,7 @@ UpdateChrome = function()
 	if not staging then
 		return
 	end
-	local n = ns.CountStaged() + extra
+	local n = ns.CountStaged()
 	rp.pending:SetText(n > 0 and L.PENDING:format(n) or L.NO_PENDING)
 	rp.main:SetText(L.APPLY)
 	rp.main:SetEnabled(n > 0)
@@ -1517,6 +1344,10 @@ UpdateChrome = function()
 end
 
 function ns.Refresh()
+	-- the settings and the backups, in the game's Options (Settings.lua)
+	if ns.RefreshSettingsPage then
+		ns.RefreshSettingsPage()
+	end
 	if not frame or not frame:IsShown() then
 		return
 	end
@@ -1530,8 +1361,6 @@ function ns.Refresh()
 		Refreshers(state.current.refreshers)
 	elseif state.mode == "newpreset" then
 		ns.RefreshNewPreset()
-	elseif state.mode == "settings" and ns.RefreshSettingsPage then
-		ns.RefreshSettingsPage()
 	end
 	book.crumb:SetText(Crumb())
 	UpdateChrome()
@@ -1653,12 +1482,7 @@ function ns.SelectTab(tab)
 		ns.OpenForm(ns.ActivePreset() or ns.ProfileSlots()[1])
 		return
 	end
-	local first = Entries(tab)[1]
-	if first then
-		ns.Select(first.group, first.index)
-	else
-		RefreshList()
-	end
+	ns.Select(tab)
 end
 
 -- the first page of the book: the tab SetGo! opens on (Profiles unless the
@@ -1954,7 +1778,6 @@ local function CreateWindow()
 	CreateNav()
 	CreatePages()
 	ns.CreateProfileForm()
-	ns.CreateSettingsPage()
 
 	-- keys or Edit Mode layouts changed elsewhere: the preset's differences
 	-- follow, while the book is open

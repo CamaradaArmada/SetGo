@@ -3,12 +3,16 @@
 ## Notes: One button for your buffs: what you're missing, what your group is missing, and a buff back for whoever buffs you. A SetGo! module.
 ## Notes-ptBR: Um botão para os teus buffs: os que te faltam, os que faltam ao grupo, e um buff de volta para quem te dá um. Um módulo do SetGo!.
 ## Author: Armada
-## Version: 1.6.0
-## X-Build: 3
+## Version: 1.7.0
+## X-Build: 4
 ## Dependencies: SetGo
 ## DefaultState: enabled
 ## SavedVariables: SetGoBlessDB
 ## IconTexture: Interface\Icons\spell_holy_greaterblessingofkings
 
+Libs\LibEditMode\namespaced.lua
+Libs\LibEditMode\embed.xml
+
 Data.lua
+Positions.lua
 BlessYou.lua

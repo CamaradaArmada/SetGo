@@ -112,6 +112,29 @@ function ns.InQuickKeybind()
 	return KeybindFrames_InQuickKeybindMode ~= nil and KeybindFrames_InQuickKeybindMode() == true
 end
 
+-- One action under a click's suffix: "1" (the left button), or "-slotN" for
+-- the instant wheel's choice (Bar.lua). nil empties it. Out of combat only.
+function ns.SetActionAttributes(btn, suffix, a)
+	local kind, key, value
+	if a then
+		kind, key = a.type, a.type
+		local mount = a.type == "spell" and MountCast(a.id)
+		if mount then
+			kind, key, value = "macro", "macrotext", mount
+		elseif a.type == "spell" then
+			value = a.id
+		elseif a.type == "item" then
+			value = "item:" .. a.id
+		elseif a.type == "macro" then
+			value = a.name
+		end
+	end
+	for _, name in ipairs({ "spell", "item", "macro", "macrotext" }) do
+		btn:SetAttribute("*" .. name .. suffix, name == key and value or nil)
+	end
+	btn:SetAttribute("*type" .. suffix, kind)
+end
+
 -- Only the left button carries an action; the right button stays free for
 -- opening the flyout, so right clicks never cast anything.
 function ns.ApplyAttributes(btn)
@@ -126,7 +149,7 @@ function ns.ApplyAttributes(btn)
 		-- Hold to open needs the keybind to fire on release, so a hold can
 		-- be told apart from a tap. Only these buttons change.
 		local hold = ns.Behavior and ns.Behavior().holdMode or "OFF"
-		if hold ~= "OFF" then
+		if hold ~= "OFF" or (ns.Behavior and ns.Behavior().instant) then
 			btn:SetAttribute("useOnKeyDown", false)
 		else
 			btn:SetAttribute("useOnKeyDown", nil)
@@ -142,20 +165,7 @@ function ns.ApplyAttributes(btn)
 	if not a or btn.fpDisabled or btn.fpSuppress then
 		return
 	end
-	local mount = a.type == "spell" and MountCast(a.id)
-	if mount then
-		btn:SetAttribute("*type1", "macro")
-		btn:SetAttribute("*macrotext1", mount)
-		return
-	end
-	btn:SetAttribute("*type1", a.type)
-	if a.type == "spell" then
-		btn:SetAttribute("*spell1", a.id)
-	elseif a.type == "item" then
-		btn:SetAttribute("*item1", "item:" .. a.id)
-	elseif a.type == "macro" then
-		btn:SetAttribute("*macro1", a.name)
-	end
+	ns.SetActionAttributes(btn, "1", a)
 end
 
 --------------------------------------------------------------------------------
