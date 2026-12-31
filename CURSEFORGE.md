@@ -1,38 +1,14 @@
-# SetGo! 1.7.0
+# SetGo! 1.8.0
 
-## SetGo!
-- **In Edit Mode:** a round SetGo! button opens every module and the UI
-  Tweaks, to change them while you see the result.
-- **Options per layout:** the options of Fetch!, Hide!, Speak! and BlessYou!,
-  and the UI Tweaks, are kept for each Edit Mode layout. Yours carry over.
-- **SetGo! XP Bar** and **SetGo! Menu:** SetGo!'s own experience bar and game
-  menu, moved and styled in Edit Mode.
-- **SetGo! Toasts:** loot, achievement and other pop-ups where you want them.
-- **Damage meter:** fade its title bar, stretch it with the mouse, and choose
-  the bars' direction and order.
-- **Quick Menu:** opens in combat, and changes your profile and equipment set.
-- Settings and backups are in the game's Options, under AddOns.
-- Keybinds and bar slots are always the profile's own, and each profile can
-  switch modules off.
-- A profile's keybinds are no longer lost when applying it reloads.
+## Switch! (new module)
+- **Loadouts:** one click changes your talent spec, your equipment set and
+  your SetGo! profile, or only the ones you choose.
+- Pick a loadout in the **Quick Menu** (a click on the minimap button). Make
+  them on the Switch! page. They are kept for each character.
+- When you put on another piece of equipment, it asks if you want to save it
+  to the loadout in use. You can switch that off.
 
-## Speak!
-- **Expanded chat** replaces the Chat Board: a bigger window with the chat's
-  tabs, your own tabs, whispers and friends online. Pin tabs to keep them on
-  screen.
-
-## Fetch!
-- **Combat wheel:** a button's key opens the wheel at once, in combat too.
-- Flyouts open away from the nearer edge of the screen.
-
-## BlessYou!
-- Reminders for tracking skills and weapon oils, and for Righteous Fury when
-  your role is tank.
-- Its windows are moved in Edit Mode.
-- The macro no longer clears what you are typing in the macro window.
-
-## Removed
-- The **Look!** module and the Quick Menu's **Quiet!**. You can delete the
-  SetGo_Look folder if it is still there.
+Coming from 1.6.0 or older? 1.7.0 was a big one: SetGo! in Edit Mode, options
+for each layout, a new XP bar and game menu, expanded chat and more.
 
 Full changelog: https://github.com/CamaradaArmada/SetGo/blob/main/CHANGELOG.md

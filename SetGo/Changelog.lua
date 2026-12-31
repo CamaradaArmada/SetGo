@@ -8,6 +8,14 @@ local _, ns = ...
 
 ns.CHANGELOG = {
 	{
+		version = "1.8.0",
+		title = "SetGo! 1.8.0",
+		text = [[
+|cffffd100New features|r
+• Switch!: a new module for loadouts. One click changes your talent spec, your equipment set and your SetGo! profile, or only the ones you choose. Pick the loadout in the Quick Menu; make them on the Switch! page.
+• Switch! and new equipment: when you put on another piece, it asks if you want to save it to the loadout in use. You can switch that off.]],
+	},
+	{
 		version = "1.7.0",
 		title = "SetGo! 1.7.0",
 		text = [[

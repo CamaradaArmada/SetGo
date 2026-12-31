@@ -580,4 +580,105 @@ check(backupCode and backupCode:find("^SGB1:") and ns.UnpackBackup(backupCode) =
 check(ns.UnpackBackup("SGP1;rubbish") == nil, "a code that isn't a backup: refused")
 check(ns.DeleteBackup(backup) and #ns.Backups() == 4, "delete one")
 C_EncodingUtil = nil
+
+-- 1.8.0: Switch!, a loadout from the Quick Menu: spec, equipment, profile
+do
+	local GEAR = { [1] = 11, [16] = 21 }
+	local SETS = { [7] = { name = "Tank", items = { [1] = 12, [16] = 22 } } }
+	local wore, stored
+	local function Worn(set)
+		for slot = 1, 19 do
+			if (set.items[slot] or 0) ~= (GEAR[slot] or 0) then return false end
+		end
+		return true
+	end
+	C_EquipmentSet = {
+		GetEquipmentSetID = function(name) for id, s in pairs(SETS) do if s.name == name then return id end end end,
+		GetEquipmentSetIDs = function() local t = {} for id in pairs(SETS) do t[#t + 1] = id end return t end,
+		GetEquipmentSetInfo = function(id) local s = SETS[id] if s then return s.name, 134400, id, Worn(s) end end,
+		GetItemIDs = function(id) return SETS[id].items end,
+		GetIgnoredSlots = function() return {} end,
+		ClearIgnoredSlotsForSave = function() end, IgnoreSlotForSave = function() end,
+		UseEquipmentSet = function(id) wore = id GEAR = {} for k, v in pairs(SETS[id].items) do GEAR[k] = v end end,
+		SaveEquipmentSet = function(id) stored = id SETS[id].items = {} for k, v in pairs(GEAR) do SETS[id].items[k] = v end end,
+	}
+	GetInventoryItemID = function(_, slot) return GEAR[slot] end
+	GetInventoryItemLink = function(_, slot) return GEAR[slot] and "[item " .. GEAR[slot] .. "]" end
+	C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, 4, 1 end
+	GetNumSpecGroups = function() return 2 end
+	local casting
+	C_SpecializationInfo.SetActiveSpecGroup = function(i) casting = i end
+	COMBAT, TALENT, TIMERS = false, 1, {}
+
+	local from = #FRAMES
+	LOAD(B .. "/SetGo_Switch", { "Switch.lua" }, "SetGo_Switch", {})
+	local function Fire(e, ...)
+		for i = from + 1, #FRAMES do
+			local f = FRAMES[i]
+			if f._events[e] and f._scripts.OnEvent then f._scripts.OnEvent(f, e, ...) end
+		end
+	end
+	ns.db.modulesOff = nil
+	if type(ns.db.modules) == "table" then ns.db.modules.switch = nil end
+	ns.SetModuleInProfile("switch", true)
+	check(ns.ModuleOn("switch"), "Switch!: on by default")
+	local other
+	for name, p in pairs(ns.db.profiles) do
+		if name ~= ns.ActivePreset() and p.id then other = name end
+	end
+	check(other ~= nil, "Switch!: another profile to change to")
+	SetGoLoadoutsDB = { list = { { name = "Tanking", spec = 2, set = "Tank", profile = ns.db.profiles[other].id }, { name = "Gone", spec = 2, set = "Nope" } } }
+	Fire("ADDON_LOADED", "SetGo_Switch")
+
+	local def = ns.modules[#ns.modules]
+	check(def.key == "switch" and def.quick, "Switch!: in the module list and the Quick Menu")
+	local radios = {}
+	def.quick.fill({ CreateRadio = function(_, text, is, use) radios[#radios + 1] = { text = text, is = is, use = use } end,
+		CreateDivider = function() end, CreateButton = function() end }, function() end)
+	check(#radios == 2 and not radios[1].is(), "Switch!: the loadouts listed, none in use")
+	COMBAT = true
+	radios[1].use()
+	check(not casting, "Switch!: nothing changes in combat")
+	COMBAT = false
+	radios[2].use()
+	check(not casting and not wore, "Switch!: a set that is gone: nothing changes")
+
+	radios[1].use()
+	check(casting == 2 and not wore, "Switch!: the spec first")
+	TALENT = 2
+	Fire("ACTIVE_TALENT_GROUP_CHANGED")
+	COMBAT = true
+	RUN_TIMERS()
+	check(not wore, "Switch!: combat in the middle: the equipment waits")
+	COMBAT = false
+	Fire("PLAYER_REGEN_ENABLED")
+	check(wore == 7, "Switch!: after combat the equipment goes on")
+	local popups = #POPUPS
+	Fire("EQUIPMENT_SWAP_FINISHED")
+	RUN_TIMERS()
+	check(#POPUPS == popups + 1 and LastPopup().text:find(other, 1, true), "Switch!: the profile last, and it asks")
+
+	-- another piece put on by hand
+	GEAR[1] = 13
+	Fire("PLAYER_EQUIPMENT_CHANGED")
+	RUN_TIMERS()
+	check(LastPopup().which == "SETGO_SWITCH_SAVE", "Switch!: asks to save the new piece")
+	StaticPopupDialogs.SETGO_SWITCH_SAVE.OnCancel(nil, LastPopup().data, "clicked")
+	popups = #POPUPS
+	Fire("PLAYER_EQUIPMENT_CHANGED")
+	RUN_TIMERS()
+	check(#POPUPS == popups and not stored, "Switch!: declined: not asked again, nothing saved")
+	GEAR[1] = 14
+	Fire("PLAYER_EQUIPMENT_CHANGED")
+	RUN_TIMERS()
+	check(#POPUPS == popups + 1, "Switch!: another piece: asked")
+	StaticPopupDialogs.SETGO_SWITCH_SAVE.OnAccept(nil, LastPopup().data)
+	check(stored == 7 and SETS[7].items[1] == 14, "Switch!: saved to the loadout's set")
+
+	local page = CreateFrame("Frame")
+	page.refreshers = {}
+	local y = def.items()[1].build(page, 0, 400)
+	for _, refresh in ipairs(page.refreshers) do refresh() end
+	check(type(y) == "number" and y > 100, "Switch!: its page")
+end
 print("ALL PASSED")

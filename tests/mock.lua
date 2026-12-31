@@ -31,6 +31,7 @@ local function NewFrame(kind, name, parent)
 	f.RegisterEvent = function(self, e) self._events[e] = true end
 	f.RegisterUnitEvent = function(self, e) self._events[e] = true end
 	f.UnregisterEvent = function(self, e) self._events[e] = nil end
+	f.UnregisterAllEvents = function(self) self._events = {} end
 	f.Show = function(self) if not self._shown then self._shown = true; FIRE_SCRIPT(self, "OnShow") end end
 	f.Hide = function(self) if self._shown then self._shown = false; FIRE_SCRIPT(self, "OnHide") end end
 	f.SetShown = function(self, v) if v then self:Show() else self:Hide() end end

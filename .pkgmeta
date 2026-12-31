@@ -10,6 +10,7 @@ move-folders:
   SetGo/SetGo_Speak: SetGo_Speak
   SetGo/SetGo_Hide: SetGo_Hide
   SetGo/SetGo_BlessYou: SetGo_BlessYou
+  SetGo/SetGo_Switch: SetGo_Switch
 
 ignore:
   - README.md

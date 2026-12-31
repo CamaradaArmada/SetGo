@@ -37,6 +37,7 @@ SetGo!, not in the game's addon list.
 | **Speak!** | A cleaner chat in the style of the new interface: Blizzard fonts, fading tabs and one settings button. |
 | **Hide!** | Hides Blizzard frames like a macro: always, or only when (or except when) you are in combat, mounted, holding a key and more. |
 | **BlessYou!** | One button for your buffs: what you're missing, what your group is missing, and a buff back for whoever buffs you. |
+| **Switch!** | Loadouts: one click changes your talent spec, your equipment set and your SetGo! profile, or only the ones you choose. |
 
 ## Install
 

@@ -15,7 +15,8 @@ Run from the repository: `tests/run.sh`
    changes, combat) and the minimap button. It ends with `ALL PASSED`.
 
 The mock is only as good as what it imitates: passing here is not testing
-in the game. Modules are only syntax checked.
+in the game. Of the modules, only Switch! is run; the others are syntax
+checked.
 
 When a change in the core changes what the test expects, update the test
 in the same commit.

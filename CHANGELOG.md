@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.8.0
+
+Switch! (build 5), new in the package
+- Loadouts: a spec, one of the game's equipment sets and a SetGo! profile,
+  or only some of them, kept per character (SetGoLoadoutsDB). Used from the
+  Quick Menu or the module's page. The spec goes first, then the equipment,
+  then the profile, which asks. All of it is checked before anything changes,
+  and what combat interrupts goes on after it.
+- Another piece of equipment put on by hand: asks whether to save it to the
+  set of the loadout in use (can be switched off).
+
+SetGo! (build 89)
+- Version and changelog only.
+
+Tests
+- Switch! is loaded and run: a loadout in full, combat, a set that is gone,
+  and saving the equipment.
+
 ## 1.7.0
 
 SetGo! (build 88)
